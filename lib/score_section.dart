@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'dialog_utils.dart';
+import 'leaderboard_panel.dart';
 import 'rounds_section.dart' show playerNameOf;
 import 'scoring_helpers.dart';
 
@@ -315,6 +316,8 @@ class _RoundScoringState extends State<_RoundScoring> {
                         ),
                       ],
                     ),
+                    const Divider(height: 32),
+                    LeaderboardPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
                     const Divider(height: 32),
                     _Scoreboard(ids: allIds, latest: latest, holes: holes, pars: _pars ?? [for (var i = 0; i < 18; i++) 4], myId: widget.uid),
                   ],
