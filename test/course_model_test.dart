@@ -146,4 +146,20 @@ void main() {
       expect(courseLine(legacy), 'Sample · 1 tee · par 72');
     });
   });
+
+  test("Out, In and Total sums for par, women's par and a tee's yards", () {
+    final course = CourseDraft(
+      par: [for (var i = 0; i < 18; i++) i < 9 ? 4 : 5],
+      parWomen: [for (var i = 0; i < 18; i++) i == 2 ? 5 : null],
+    );
+    final tee = TeeDraft(id: 't1', name: 'Blue', yards: [for (var i = 0; i < 18; i++) i == 17 ? null : 100 + i]);
+    expect(course.parSum(0, 9), 36);
+    expect(course.parSum(9, 18), 45);
+    expect(course.parSum(0, 18), 81);
+    expect(course.parWomenSum(0, 9), 37); // hole 3 is a par 5 for women
+    expect(course.parWomenSum(9, 18), 45);
+    expect(tee.yardsSum(0, 9), 936); // 100..108
+    expect(tee.yardsSum(9, 18), 109 + 110 + 111 + 112 + 113 + 114 + 115 + 116); // hole 18 is blank, counts as 0
+    expect(tee.yardsSum(0, 18), tee.totalYards);
+  });
 }

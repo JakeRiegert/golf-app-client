@@ -4,6 +4,15 @@
 
 const int holeCount = 18;
 
+/// Sum of the entered numbers in [values] from index [from] up to (not including) [to]; blanks count as 0.
+int sumRange(List<int?> values, int from, int to) {
+  var sum = 0;
+  for (var i = from; i < to && i < values.length; i++) {
+    sum += values[i] ?? 0;
+  }
+  return sum;
+}
+
 class TeeDraft {
   TeeDraft({
     required this.id,
@@ -25,6 +34,9 @@ class TeeDraft {
 
   int get yardsEntered => yards.where((y) => y != null).length;
   int get totalYards => yards.fold<int>(0, (sum, y) => sum + (y ?? 0));
+
+  /// Yards of holes [from] up to (not including) [to], 0-based: the Out (0, 9), In (9, 18) and Total (0, 18) rows.
+  int yardsSum(int from, int to) => sumRange(yards, from, to);
   bool get hasMen => menRating != null && menSlope != null;
   bool get hasWomen => womenRating != null && womenSlope != null;
 }
@@ -56,6 +68,18 @@ class CourseDraft {
 
   /// Par of the holes entered so far, for the running total.
   int get totalPar => par.fold<int>(0, (sum, p) => sum + (p ?? 0));
+
+  /// Men's par of holes [from] up to (not including) [to], 0-based.
+  int parSum(int from, int to) => sumRange(par, from, to);
+
+  /// Women's par over the same holes: the women's par where it differs, otherwise the men's.
+  int parWomenSum(int from, int to) {
+    var sum = 0;
+    for (var i = from; i < to && i < holeCount; i++) {
+      sum += parWomen[i] ?? par[i] ?? 0;
+    }
+    return sum;
+  }
 
   /// A new tee id that no tee of this course uses yet.
   String nextTeeId() {
