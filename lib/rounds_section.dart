@@ -270,8 +270,27 @@ class _RoundCardState extends State<_RoundCard> {
   }
 
   Future<void> _editSettings() async {
+    // Once any score exists the server refuses course and holes changes, so find out first and lock those controls
+    // instead of letting the organizer do the work and lose it on Save. If the check fails the controls stay open
+    // and the server still has the final say.
+    var hasScores = false;
+    try {
+      final scores = await FirebaseFirestore.instance
+          .collection('tournaments')
+          .doc(widget.tournamentId)
+          .collection('rounds')
+          .doc(widget.roundId)
+          .collection('scores')
+          .limit(1)
+          .get();
+      hasScores = scores.docs.isNotEmpty;
+    } catch (_) {}
+    if (!mounted) return;
     final values = await Navigator.of(context).push<_RoundValues>(
-      MaterialPageRoute(builder: (_) => _RoundDialog(initial: widget.data)),
+      MaterialPageRoute(
+        builder: (_) =>
+            _RoundDialog(initial: widget.data, hasScores: hasScores),
+      ),
     );
     if (values == null || !mounted) return;
     await _run(() async {
@@ -693,10 +712,13 @@ class _RoundValues {
 }
 
 class _RoundDialog extends StatefulWidget {
-  const _RoundDialog({this.initial});
+  const _RoundDialog({this.initial, this.hasScores = false});
 
   // The round being edited, or null when adding one.
   final Map<String, dynamic>? initial;
+
+  // True once a score has been entered: the course and the holes in play are then fixed.
+  final bool hasScores;
 
   @override
   State<_RoundDialog> createState() => _RoundDialogState();
@@ -813,7 +835,7 @@ class _RoundDialogState extends State<_RoundDialog> {
                     hintText: 'Practice, Friday AM...',
                   ),
                 ),
-                DateField(controller: _date, label: 'Date'),
+                DateField(controller: _date, label: 'Date (required)'),
                 const SizedBox(height: 16),
                 const Text('Holes'),
                 const SizedBox(height: 8),
@@ -824,8 +846,18 @@ class _RoundDialogState extends State<_RoundDialog> {
                     ButtonSegment(value: 'back', label: Text('Back 9')),
                   ],
                   selected: {_holes},
-                  onSelectionChanged: (s) => setState(() => _holes = s.first),
+                  onSelectionChanged: widget.hasScores
+                      ? null
+                      : (s) => setState(() => _holes = s.first),
                 ),
+                if (widget.hasScores)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'A score has been entered, so the course and the holes in play are fixed.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<int>(
                   initialValue: _size,
@@ -860,12 +892,12 @@ class _RoundDialogState extends State<_RoundDialog> {
                           : 'Pars, hole rankings, tees and yardage.',
                     ),
                     trailing: FilledButton.tonal(
-                      onPressed: _editCourse,
+                      onPressed: widget.hasScores ? null : _editCourse,
                       child: Text(_course == null ? 'Enter' : 'Edit'),
                     ),
                   ),
                 ),
-                if (_course != null)
+                if (_course != null && !widget.hasScores)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(
