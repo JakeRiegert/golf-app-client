@@ -686,6 +686,7 @@ class _RoundValues {
     required this.maxGroupSize,
     required this.courseChanged,
     this.course,
+    this.courseSourceRef,
   });
 
   // Empty means no name (the app then shows 'Round N'); sent as null, which also clears an old name.
@@ -697,6 +698,8 @@ class _RoundValues {
   // score exists). [course] is then the new course, or null to clear it.
   final bool courseChanged;
   final Map<String, Object?>? course;
+  // Where a looked-up course came from (see CoursePage); sent with the course so the round can record it.
+  final String? courseSourceRef;
 
   Map<String, Object?> toPayload() {
     final holes = HolesChoice.fromKey(holesKey);
@@ -707,6 +710,7 @@ class _RoundValues {
       'firstHole': holes.firstHole,
       'maxGroupSize': maxGroupSize,
       if (courseChanged) 'course': course,
+      if (courseChanged && course != null && courseSourceRef != null) 'courseSourceRef': courseSourceRef,
     };
   }
 }
@@ -742,6 +746,7 @@ class _RoundDialogState extends State<_RoundDialog> {
       ? sampleCourse()
       : widget.initial?['course'] as Map?;
   late bool _courseChanged = widget.initial == null;
+  String? _courseSourceRef;
   String? _error;
 
   @override
@@ -767,8 +772,10 @@ class _RoundDialogState extends State<_RoundDialog> {
       MaterialPageRoute(builder: (_) => CoursePage(initial: _course)),
     );
     if (result == null || !mounted) return;
+    final ref = result['courseSourceRef'] as String?;
     setState(() {
-      _course = result;
+      _course = {...result}..remove('courseSourceRef');
+      _courseSourceRef = ref;
       _courseChanged = true;
     });
   }
@@ -787,6 +794,7 @@ class _RoundDialogState extends State<_RoundDialog> {
         maxGroupSize: _size,
         courseChanged: _courseChanged,
         course: _course == null ? null : Map<String, Object?>.from(_course!),
+        courseSourceRef: _courseSourceRef,
       ),
     );
   }

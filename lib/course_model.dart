@@ -138,6 +138,42 @@ class CourseDraft {
     return draft;
   }
 
+  /// Fills the draft from a course looked up on the server (the `course` of getCourse: name, 18 holes with par and
+  /// strokeIndex, tees with yards and men / women ratings). Whatever the service did not know stays empty. Replaces
+  /// what was there. False, and nothing changed, unless the course has exactly 18 holes.
+  bool applyImported(Map imported) {
+    final holes = (imported['holes'] as List?) ?? const [];
+    if (holes.length != holeCount) return false;
+    int? intOf(Object? v) => v is num ? v.toInt() : null;
+    name = '${imported['name'] ?? ''}';
+    for (var i = 0; i < holeCount; i++) {
+      final h = holes[i] as Map;
+      par[i] = intOf(h['par']);
+      parWomen[i] = null;
+      strokeIndex[i] = intOf(h['strokeIndex']);
+      strokeIndexWomen[i] = null;
+    }
+    tees.clear();
+    for (final raw in (imported['tees'] as List?) ?? const []) {
+      final t = raw as Map;
+      final yards = (t['yards'] as List?) ?? const [];
+      final men = t['men'] as Map?;
+      final women = t['women'] as Map?;
+      tees.add(
+        TeeDraft(
+          id: '${t['id']}',
+          name: '${t['name']}',
+          yards: [for (var i = 0; i < holeCount; i++) i < yards.length ? intOf(yards[i]) : null],
+          menRating: (men?['rating'] as num?)?.toDouble(),
+          menSlope: intOf(men?['slope']),
+          womenRating: (women?['rating'] as num?)?.toDouble(),
+          womenSlope: intOf(women?['slope']),
+        ),
+      );
+    }
+    return true;
+  }
+
   /// Everything wrong with the course, each as a sentence for the screen; empty when it can be saved. The server
   /// checks the same things and is the authority.
   List<String> problems() {

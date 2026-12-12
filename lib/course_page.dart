@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'course_model.dart';
+import 'course_search_page.dart';
 import 'dialog_utils.dart';
 
 // The Course page: a full screen (not a dialog) for entering everything about a course once, at round setup, as ONE
@@ -44,6 +45,11 @@ class _CoursePageState extends State<CoursePage> {
   int _generation = 0;
   List<String> _problems = const [];
   bool _showWomenPar = false;
+  // Set when a course was filled in from a lookup: what to tell the server (courseSourceRef), the credit to show, and
+  // what the service did not know.
+  String? _sourceRef;
+  String _attribution = '';
+  List<String> _gaps = const [];
 
   static const double _rowH = 44;
   static const double _holeW = 28;
@@ -82,7 +88,26 @@ class _CoursePageState extends State<CoursePage> {
       setState(() => _problems = problems);
       return;
     }
-    popDialog(context, _draft.toPayload());
+    popDialog(context, {
+      ..._draft.toPayload(),
+      // Not part of the course: the round page sends it next to the course so the server can record where it came from.
+      if (_sourceRef != null) 'courseSourceRef': _sourceRef,
+    });
+  }
+
+  Future<void> _findCourse() async {
+    final picked = await Navigator.of(context).push<CourseImport>(MaterialPageRoute(builder: (_) => const CourseSearchPage()));
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (!_draft.applyImported(picked.course)) return;
+      _name.text = _draft.name;
+      _sourceRef = picked.source;
+      _attribution = picked.attribution;
+      _gaps = picked.gaps;
+      _showWomenPar = false;
+      _problems = const [];
+      _generation++;
+    });
   }
 
   Future<void> _addTee() async {
@@ -455,6 +480,25 @@ class _CoursePageState extends State<CoursePage> {
                     ),
                   ),
                 ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.tonalIcon(onPressed: _findCourse, icon: const Icon(Icons.search), label: const Text('Find a course')),
+              ),
+              if (_gaps.isNotEmpty)
+                Card(
+                  color: theme.colorScheme.secondaryContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Check this against the scorecard', style: theme.textTheme.titleSmall),
+                        for (final g in _gaps) Text('• $g'),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
               TextField(
                 controller: _name,
                 maxLength: 100,
@@ -498,6 +542,7 @@ class _CoursePageState extends State<CoursePage> {
               if (dupMen.isNotEmpty || dupWomen.isNotEmpty)
                 Text('Highlighted HCP numbers are used more than once.', style: TextStyle(color: theme.colorScheme.error)),
               const SizedBox(height: 16),
+              if (_attribution.isNotEmpty) Text('Course data: $_attribution', style: theme.textTheme.bodySmall),
               FilledButton(onPressed: _save, child: const Text('Save course')),
               SizedBox(height: MediaQuery.of(context).viewInsets.bottom > 0 ? 24 : 0),
             ],

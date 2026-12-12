@@ -162,4 +162,58 @@ void main() {
     expect(tee.yardsSum(9, 18), 109 + 110 + 111 + 112 + 113 + 114 + 115 + 116); // hole 18 is blank, counts as 0
     expect(tee.yardsSum(0, 18), tee.totalYards);
   });
+
+  group('a course looked up on the server', () {
+    Map<String, Object?> imported({bool withRanking = true, int holes = 18}) => {
+      'name': 'Pebble Beach Golf Links',
+      'holes': [for (var i = 0; i < holes; i++) {'par': i == 2 ? 3 : 4, 'strokeIndex': withRanking ? i + 1 : null}],
+      'tees': [
+        {
+          'id': 'white',
+          'name': 'White',
+          'yards': [for (var i = 0; i < holes; i++) 330 + i],
+          'men': {'rating': 71.7, 'slope': 135},
+          'women': {'rating': 76.2, 'slope': 139},
+        },
+        {'id': 'blue', 'name': 'Blue', 'yards': List<int?>.filled(holes, null), 'men': {'rating': 74.9, 'slope': 144}, 'women': null},
+      ],
+    };
+
+    test('fills the whole scorecard, men and women on one tee', () {
+      final draft = CourseDraft(name: 'old');
+      expect(draft.applyImported(imported()), isTrue);
+      expect(draft.name, 'Pebble Beach Golf Links');
+      expect(draft.par[2], 3);
+      expect(draft.strokeIndex[17], 18);
+      expect(draft.tees.map((t) => t.name), ['White', 'Blue']);
+      expect(draft.tees[0].womenSlope, 139);
+      expect(draft.tees[1].hasWomen, isFalse);
+      expect(draft.tees[1].yardsEntered, 0);
+      expect(draft.problems(), isEmpty);
+    });
+
+    test('leaves what the service did not know blank, so saving is blocked until it is filled in', () {
+      final draft = CourseDraft();
+      expect(draft.applyImported(imported(withRanking: false)), isTrue);
+      expect(draft.strokeIndex.every((s) => s == null), isTrue);
+      expect(draft.problems().join(' '), contains("Men's HCP needs a number"));
+    });
+
+    test('replaces an earlier course and clears the women rows', () {
+      final draft = complete();
+      draft.parWomen[0] = 5;
+      draft.strokeIndexWomen[0] = 3;
+      expect(draft.applyImported(imported()), isTrue);
+      expect(draft.parWomen.every((p) => p == null), isTrue);
+      expect(draft.strokeIndexWomen.every((s) => s == null), isTrue);
+      expect(draft.tees, hasLength(2));
+    });
+
+    test('refuses a nine-hole course and changes nothing', () {
+      final draft = complete();
+      expect(draft.applyImported(imported(holes: 9)), isFalse);
+      expect(draft.name.trim(), 'Four Bridges');
+      expect(draft.tees, hasLength(1));
+    });
+  });
 }
