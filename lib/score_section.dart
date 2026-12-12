@@ -43,7 +43,7 @@ class _ScoreSectionState extends State<ScoreSection> {
             if (byDate != 0) return byDate;
             return ((a.data()['number'] as num?) ?? 0).compareTo((b.data()['number'] as num?) ?? 0);
           });
-        final docs = [for (final d in all) if (d.data()['status'] != 'cancelled') d];
+        final docs = all;
         if (docs.isEmpty) {
           return const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('No rounds yet. Add one on the Rounds tab.'));
         }

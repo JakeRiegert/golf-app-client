@@ -135,20 +135,24 @@ class CheckInPanel extends StatelessWidget {
   }
 
   Future<bool> _send(BuildContext context, List<Map<String, Object?>> players, String done) async {
+    // Taken before the call: the row that opened the dialog can be rebuilt by the time a refusal arrives, and the
+    // message must still show.
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       await _functions.httpsCallable('setRoundPlayers').call({
         'tournamentId': tournamentId,
         'roundId': roundId,
         'players': players,
       });
-      if (context.mounted) {
-        ScaffoldMessenger.maybeOf(context)
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(done), backgroundColor: Colors.green.shade700));
-      }
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(done), backgroundColor: Colors.green.shade700));
       return true;
     } on FirebaseFunctionsException catch (e) {
-      if (context.mounted) showErrorMessage(context, friendlyError(e));
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(friendlyError(e)), backgroundColor: errorColor, duration: const Duration(seconds: 6)));
       return false;
     }
   }

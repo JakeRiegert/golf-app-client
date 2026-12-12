@@ -12,16 +12,20 @@ import 'rounds_section.dart' show playerNameOf;
 FirebaseFunctions get _functions => FirebaseFunctions.instanceFor(region: 'us-central1');
 
 Future<bool> _run(BuildContext context, String name, Map<String, Object?> data, {String? done}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final errorColor = Theme.of(context).colorScheme.error;
   try {
     await _functions.httpsCallable(name).call(data);
-    if (context.mounted && done != null) {
-      ScaffoldMessenger.maybeOf(context)
+    if (done != null) {
+      messenger
         ?..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(done), backgroundColor: Colors.green.shade700));
     }
     return true;
   } on FirebaseFunctionsException catch (e) {
-    if (context.mounted) showErrorMessage(context, friendlyError(e));
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(friendlyError(e)), backgroundColor: errorColor, duration: const Duration(seconds: 6)));
     return false;
   }
 }
@@ -105,19 +109,29 @@ class _RoundEndPanelState extends State<RoundEndPanel> {
     }
   }
 
-  Future<bool> _ask(String title, String body, String action) async {
-    final result = await showDialog<bool>(
+  Future<bool> _ask(String title, String body, String action) async => await _askReason(title, body, action, withReason: false) != null;
+
+  // A confirmation with an optional reason that everyone can see. Null when cancelled, else the reason ('' if none).
+  Future<String?> _askReason(String title, String body, String action, {bool withReason = true}) {
+    final reason = TextEditingController();
+    return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: Text(body),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(body),
+            if (withReason) TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason (optional, everyone sees it)')),
+          ],
+        ),
         actions: [
-          TextButton(onPressed: () => popDialog(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => popDialog(context, true), child: Text(action)),
+          TextButton(onPressed: () => popDialog(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => popDialog(context, reason.text.trim()), child: Text(action)),
         ],
       ),
-    );
-    return result == true;
+    ).whenComplete(reason.dispose);
   }
 
   Future<void> _end() async {
@@ -126,13 +140,21 @@ class _RoundEndPanelState extends State<RoundEndPanel> {
   }
 
   Future<void> _cancel() async {
-    if (!await _ask('Cancel the round?', 'Scores stay on record but do not count, and everyone is told.', 'Cancel round') || !mounted) return;
-    await _do(() => _run(context, 'cancelRound', _ids, done: 'Round cancelled.'));
+    final reason = await _askReason('Cancel the round?', 'Scores stay on record but do not count, and everyone is told.', 'Cancel round');
+    if (reason == null || !mounted) return;
+    await _do(() => _run(context, 'cancelRound', {..._ids, if (reason.isNotEmpty) 'reason': reason}, done: 'Round cancelled.'));
   }
 
   Future<void> _markAll() async {
-    if (!await _ask('Mark unfinished cards incomplete?', 'Each of these players is listed with their score so far and gets no final position. Everyone is told.', 'Mark incomplete') || !mounted) return;
-    await _do(() => _run(context, 'markIncomplete', {..._ids, 'allMissing': true}, done: 'Marked incomplete.'));
+    final reason = await _askReason('Mark unfinished cards incomplete?', 'Each of these players is listed with their score so far and gets no final position. Everyone is told.', 'Mark incomplete');
+    if (reason == null || !mounted) return;
+    await _do(() => _run(context, 'markIncomplete', {..._ids, 'allMissing': true, if (reason.isNotEmpty) 'reason': reason}, done: 'Marked incomplete.'));
+  }
+
+  Future<void> _markOne(String playerId) async {
+    final reason = await _askReason('Mark this card incomplete?', 'The player is listed with their score so far and gets no final position. Everyone is told.', 'Mark incomplete');
+    if (reason == null || !mounted) return;
+    await _do(() => _run(context, 'markIncomplete', {..._ids, 'playerId': playerId, if (reason.isNotEmpty) 'reason': reason}, done: 'Marked incomplete.'));
   }
 
   Future<void> _correct(List<Map<String, dynamic>> rows, {required bool handicap}) async {
@@ -146,7 +168,7 @@ class _RoundEndPanelState extends State<RoundEndPanel> {
           ? _run(context, 'setPlayingHandicap', {
               ..._ids,
               'playerId': values.playerId,
-              'handicap': values.number,
+              'handicap': values.remove ? null : values.number,
               if (values.reason.isNotEmpty) 'reason': values.reason,
             }, done: 'Handicap changed for this round.')
           : _run(context, 'correctScore', {
@@ -189,9 +211,7 @@ class _RoundEndPanelState extends State<RoundEndPanel> {
                       contentPadding: EdgeInsets.zero,
                       title: Text('${name.data ?? '...'}: ${r['holesMissing']} ${r['holesMissing'] == 1 ? 'hole' : 'holes'} missing'),
                       trailing: TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => _do(() => _run(context, 'markIncomplete', {..._ids, 'playerId': '${r['playerId']}'}, done: 'Marked incomplete.')),
+                        onPressed: _busy ? null : () => _markOne('${r['playerId']}'),
                         child: const Text('Mark incomplete'),
                       ),
                     ),
@@ -217,13 +237,15 @@ class _RoundEndPanelState extends State<RoundEndPanel> {
 }
 
 class _CorrectionValues {
-  const _CorrectionValues(this.playerId, this.hole, this.number, this.reason);
+  const _CorrectionValues(this.playerId, this.hole, this.number, this.reason, {this.remove = false});
 
   final String playerId;
   final int hole;
   // Strokes for a score correction, the handicap index for an override.
   final double number;
   final String reason;
+  // Handicap override only: take the override away so the roster handicap applies again.
+  final bool remove;
 }
 
 class _CorrectionDialog extends StatefulWidget {
@@ -242,6 +264,7 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
   final _hole = TextEditingController();
   final _number = TextEditingController();
   final _reason = TextEditingController();
+  bool _remove = false;
   late final Future<List<String>> _names = Future.wait([for (final r in widget.rows) playerNameOf('${r['playerId']}')]);
 
   @override
@@ -255,11 +278,17 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
   void _submit() {
     final number = double.tryParse(_number.text.trim());
     final hole = int.tryParse(_hole.text.trim());
-    if (number == null || (!widget.handicap && hole == null)) {
-      showErrorMessage(context, widget.handicap ? 'Enter a handicap, for example 12.4.' : 'Enter the hole and the strokes.');
+    final removing = widget.handicap && _remove;
+    if (!removing && (number == null || (!widget.handicap && hole == null))) {
+      showErrorMessage(context, widget.handicap ? 'Enter a handicap, for example 12.4, or tick Remove the override.' : 'Enter the hole and the strokes.');
       return;
     }
-    popDialog(context, _CorrectionValues(_player, hole ?? 0, number, _reason.text.trim()));
+    // Kept inside the dialog so what was typed is not lost when the reason is missing.
+    if (widget.ended && _reason.text.trim().isEmpty) {
+      showErrorMessage(context, 'Add a short reason: everyone in the tournament will see this change');
+      return;
+    }
+    popDialog(context, _CorrectionValues(_player, hole ?? 0, number ?? 0, _reason.text.trim(), remove: removing));
   }
 
   @override
@@ -282,8 +311,17 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
               ),
               if (!widget.handicap)
                 TextField(controller: _hole, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Hole')),
+              if (widget.handicap)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('Remove the override (use the roster handicap again)'),
+                  value: _remove,
+                  onChanged: (v) => setState(() => _remove = v ?? false),
+                ),
               TextField(
                 controller: _number,
+                enabled: !_remove,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: widget.handicap ? 'Handicap index (this round only)' : 'Strokes'),
               ),
