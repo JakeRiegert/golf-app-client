@@ -1,0 +1,304 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/material.dart';
+
+import 'dialog_utils.dart';
+import 'rounds_section.dart' show playerNameOf;
+
+// Ending a round and fixing it afterwards (debug harness, throwaway UI). Players get one button, Finish card; the
+// organizer gets a panel under the leaderboard: which cards still need attention, mark them incomplete, End round,
+// Cancel round, and (also after the end) correct a score or override a handicap. Every rule lives on the server.
+
+FirebaseFunctions get _functions => FirebaseFunctions.instanceFor(region: 'us-central1');
+
+Future<bool> _run(BuildContext context, String name, Map<String, Object?> data, {String? done}) async {
+  try {
+    await _functions.httpsCallable(name).call(data);
+    if (context.mounted && done != null) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(done), backgroundColor: Colors.green.shade700));
+    }
+    return true;
+  } on FirebaseFunctionsException catch (e) {
+    if (context.mounted) showErrorMessage(context, friendlyError(e));
+    return false;
+  }
+}
+
+class FinishCardButton extends StatefulWidget {
+  const FinishCardButton({super.key, required this.tournamentId, required this.roundId, required this.groupId});
+
+  final String tournamentId;
+  final String roundId;
+  final String groupId;
+
+  @override
+  State<FinishCardButton> createState() => _FinishCardButtonState();
+}
+
+class _FinishCardButtonState extends State<FinishCardButton> {
+  bool _busy = false;
+
+  Future<void> _finish() async {
+    setState(() => _busy = true);
+    try {
+      final result = await _functions.httpsCallable('finishCard').call({
+        'tournamentId': widget.tournamentId,
+        'roundId': widget.roundId,
+        'groupId': widget.groupId,
+      });
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      final message = data['complete'] == true
+          ? 'Card finished. Every hole is in.'
+          : 'Card finished with holes missing. The organizer has been told.';
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message), backgroundColor: Colors.green.shade700));
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) showErrorMessage(context, friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: _busy ? null : _finish,
+    icon: const Icon(Icons.flag_outlined),
+    label: const Text('Finish card'),
+  );
+}
+
+class RoundEndPanel extends StatefulWidget {
+  const RoundEndPanel({super.key, required this.tournamentId, required this.roundId, required this.round});
+
+  final String tournamentId;
+  final String roundId;
+  final Map<String, dynamic> round;
+
+  @override
+  State<RoundEndPanel> createState() => _RoundEndPanelState();
+}
+
+class _RoundEndPanelState extends State<RoundEndPanel> {
+  bool _busy = false;
+
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _standings = FirebaseFirestore.instance
+      .collection('tournaments')
+      .doc(widget.tournamentId)
+      .collection('rounds')
+      .doc(widget.roundId)
+      .collection('standings')
+      .doc('strokePlay')
+      .snapshots();
+
+  Map<String, Object?> get _ids => {'tournamentId': widget.tournamentId, 'roundId': widget.roundId};
+
+  Future<void> _do(Future<bool> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> _ask(String title, String body, String action) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(onPressed: () => popDialog(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => popDialog(context, true), child: Text(action)),
+        ],
+      ),
+    );
+    return result == true;
+  }
+
+  Future<void> _end() async {
+    if (!await _ask('End the round?', 'Players can no longer change scores. You can still correct anything, and everyone is told.', 'End round') || !mounted) return;
+    await _do(() => _run(context, 'endRound', _ids, done: 'Round ended.'));
+  }
+
+  Future<void> _cancel() async {
+    if (!await _ask('Cancel the round?', 'Scores stay on record but do not count, and everyone is told.', 'Cancel round') || !mounted) return;
+    await _do(() => _run(context, 'cancelRound', _ids, done: 'Round cancelled.'));
+  }
+
+  Future<void> _markAll() async {
+    if (!await _ask('Mark unfinished cards incomplete?', 'Each of these players is listed with their score so far and gets no final position. Everyone is told.', 'Mark incomplete') || !mounted) return;
+    await _do(() => _run(context, 'markIncomplete', {..._ids, 'allMissing': true}, done: 'Marked incomplete.'));
+  }
+
+  Future<void> _correct(List<Map<String, dynamic>> rows, {required bool handicap}) async {
+    final values = await showDialog<_CorrectionValues>(
+      context: context,
+      builder: (context) => _CorrectionDialog(rows: rows, handicap: handicap, ended: widget.round['status'] == 'finalized'),
+    );
+    if (values == null || !mounted) return;
+    await _do(
+      () => handicap
+          ? _run(context, 'setPlayingHandicap', {
+              ..._ids,
+              'playerId': values.playerId,
+              'handicap': values.number,
+              if (values.reason.isNotEmpty) 'reason': values.reason,
+            }, done: 'Handicap changed for this round.')
+          : _run(context, 'correctScore', {
+              ..._ids,
+              'playerId': values.playerId,
+              'hole': values.hole,
+              'strokes': values.number,
+              if (values.reason.isNotEmpty) 'reason': values.reason,
+            }, done: 'Score corrected. Everyone can see the change.'),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final status = (widget.round['status'] as String?) ?? 'scheduled';
+    if (status == 'scheduled' || status == 'cancelled') return const SizedBox.shrink();
+    final ended = status == 'finalized';
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _standings,
+      builder: (context, snapshot) {
+        final standings = snapshot.data?.data();
+        final rows = [for (final r in (standings?['rows'] as List?) ?? const []) Map<String, dynamic>.from(r as Map)];
+        final needing = [for (final r in rows) if (r['withdrawn'] != true && r['incomplete'] != true && ((r['holesMissing'] as num?)?.toInt() ?? 0) > 0) r];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(ended ? 'Round ended (organizer)' : 'Finish the round (organizer)', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            if (!ended) ...[
+              if (needing.isEmpty)
+                Text('Every card is complete or marked incomplete. You can end the round.', style: theme.textTheme.bodySmall)
+              else ...[
+                Text('${needing.length} ${needing.length == 1 ? 'card needs' : 'cards need'} attention before the round can end. Enter the missing scores (Correct a score) or mark the card incomplete.', style: theme.textTheme.bodySmall),
+                for (final r in needing)
+                  FutureBuilder<String>(
+                    future: playerNameOf('${r['playerId']}'),
+                    builder: (context, name) => ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${name.data ?? '...'}: ${r['holesMissing']} ${r['holesMissing'] == 1 ? 'hole' : 'holes'} missing'),
+                      trailing: TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _do(() => _run(context, 'markIncomplete', {..._ids, 'playerId': '${r['playerId']}'}, done: 'Marked incomplete.')),
+                        child: const Text('Mark incomplete'),
+                      ),
+                    ),
+                  ),
+                if (needing.length > 1)
+                  Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _busy ? null : _markAll, child: const Text('Mark all incomplete'))),
+              ],
+            ],
+            Wrap(
+              spacing: 8,
+              children: [
+                if (!ended) FilledButton(onPressed: _busy || needing.isNotEmpty ? null : _end, child: const Text('End round')),
+                OutlinedButton(onPressed: _busy || rows.isEmpty ? null : () => _correct(rows, handicap: false), child: const Text('Correct a score')),
+                OutlinedButton(onPressed: _busy || rows.isEmpty ? null : () => _correct(rows, handicap: true), child: const Text('Override handicap')),
+                if (!ended) TextButton(onPressed: _busy ? null : _cancel, child: const Text('Cancel round')),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CorrectionValues {
+  const _CorrectionValues(this.playerId, this.hole, this.number, this.reason);
+
+  final String playerId;
+  final int hole;
+  // Strokes for a score correction, the handicap index for an override.
+  final double number;
+  final String reason;
+}
+
+class _CorrectionDialog extends StatefulWidget {
+  const _CorrectionDialog({required this.rows, required this.handicap, required this.ended});
+
+  final List<Map<String, dynamic>> rows;
+  final bool handicap;
+  final bool ended;
+
+  @override
+  State<_CorrectionDialog> createState() => _CorrectionDialogState();
+}
+
+class _CorrectionDialogState extends State<_CorrectionDialog> {
+  late String _player = '${widget.rows.first['playerId']}';
+  final _hole = TextEditingController();
+  final _number = TextEditingController();
+  final _reason = TextEditingController();
+  late final Future<List<String>> _names = Future.wait([for (final r in widget.rows) playerNameOf('${r['playerId']}')]);
+
+  @override
+  void dispose() {
+    _hole.dispose();
+    _number.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final number = double.tryParse(_number.text.trim());
+    final hole = int.tryParse(_hole.text.trim());
+    if (number == null || (!widget.handicap && hole == null)) {
+      showErrorMessage(context, widget.handicap ? 'Enter a handicap, for example 12.4.' : 'Enter the hole and the strokes.');
+      return;
+    }
+    popDialog(context, _CorrectionValues(_player, hole ?? 0, number, _reason.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.handicap ? 'Override handicap for this round' : 'Correct a score'),
+    content: FutureBuilder<List<String>>(
+      future: _names,
+      builder: (context, names) {
+        final list = names.data;
+        if (list == null) return const SizedBox(height: 48, child: Center(child: CircularProgressIndicator()));
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: _player,
+                decoration: const InputDecoration(labelText: 'Player'),
+                items: [for (var i = 0; i < widget.rows.length; i++) DropdownMenuItem(value: '${widget.rows[i]['playerId']}', child: Text(list[i]))],
+                onChanged: (v) => setState(() => _player = v ?? _player),
+              ),
+              if (!widget.handicap)
+                TextField(controller: _hole, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Hole')),
+              TextField(
+                controller: _number,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: widget.handicap ? 'Handicap index (this round only)' : 'Strokes'),
+              ),
+              TextField(
+                controller: _reason,
+                decoration: InputDecoration(labelText: widget.ended ? 'Reason (required, everyone sees it)' : 'Reason (optional, everyone sees it)'),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+    actions: [
+      TextButton(onPressed: () => popDialog(context), child: const Text('Cancel')),
+      FilledButton(onPressed: _submit, child: const Text('Save')),
+    ],
+  );
+}

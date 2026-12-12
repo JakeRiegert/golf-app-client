@@ -17,6 +17,8 @@ class LeaderboardEntry {
     required this.noHandicap,
     required this.withdrawn,
     required this.pickups,
+    required this.incomplete,
+    required this.holesMissing,
   });
 
   final String playerId;
@@ -33,6 +35,9 @@ class LeaderboardEntry {
   final bool noHandicap;
   final bool withdrawn;
   final int pickups;
+  // An organizer marked this card incomplete: listed with the score so far, but with no final position.
+  final bool incomplete;
+  final int holesMissing;
 
   bool get ranked => rank != null;
 }
@@ -69,6 +74,8 @@ List<LeaderboardEntry> entriesFor(Map? standings, LeaderboardView view) {
         noHandicap: view == LeaderboardView.net && thru > 0 && result == null,
         withdrawn: row['withdrawn'] == true,
         pickups: _int(row['pickups']) ?? 0,
+        incomplete: row['incomplete'] == true,
+        holesMissing: _int(row['holesMissing']) ?? 0,
       ),
     );
   }
@@ -85,7 +92,7 @@ List<LeaderboardEntry> entriesFor(Map? standings, LeaderboardView view) {
 }
 
 // "1", "T3", or "-" for a player who is not ranked on this board.
-String rankLabel(int? rank, bool tied) => rank == null ? '-' : (tied ? 'T$rank' : '$rank');
+String rankLabel(int? rank, bool tied, {bool incomplete = false}) => incomplete ? 'Inc' : (rank == null ? '-' : (tied ? 'T$rank' : '$rank'));
 
 // Score to par as golfers write it: E, +2, -3.
 String toParText(int? toPar) {
@@ -98,5 +105,15 @@ String toParText(int? toPar) {
 String statusLine(Map? standings) {
   if (standings == null) return 'No scores yet.';
   if (standings['ready'] == false) return 'Add a course to this round (Round settings) so scores can be ranked against par.';
-  return standings['provisional'] == true ? 'Provisional: updates as scores come in.' : 'Final.';
+  if (standings['roundStatus'] == 'cancelled') return 'Cancelled: these scores do not count.';
+  if (standings['ended'] == true || standings['provisional'] == false) {
+    final amended = (standings['amendments'] as num?)?.toInt() ?? 0;
+    if (amended == 0) return 'Final.';
+    return 'Final, amended $amended ${amended == 1 ? 'time' : 'times'} by the organizer.';
+  }
+  final outstanding = (standings['outstanding'] as num?)?.toInt() ?? 0;
+  if (standings['provisional'] == true && outstanding > 0) {
+    return 'Provisional: updates as scores come in. $outstanding ${outstanding == 1 ? 'card is' : 'cards are'} not finished yet.';
+  }
+  return 'Provisional: updates as scores come in.';
 }

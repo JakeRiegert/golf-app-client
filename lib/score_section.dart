@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'dialog_utils.dart';
 import 'leaderboard_panel.dart';
+import 'round_end_panel.dart';
 import 'rounds_section.dart' show playerNameOf;
 import 'scoring_helpers.dart';
 
@@ -285,6 +286,11 @@ class _RoundScoringState extends State<_RoundScoring> {
                       onPick: (h) => setState(() => _hole = h),
                     ),
                     const SizedBox(height: 8),
+                    if (widget.round['status'] == 'finalized')
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text('This round has ended. Only the organizer can change scores now.', style: theme.textTheme.bodySmall),
+                      ),
                     for (final playerId in groupIds)
                       _PlayerEntry(
                         key: ValueKey('$playerId|$hole'),
@@ -316,8 +322,17 @@ class _RoundScoringState extends State<_RoundScoring> {
                         ),
                       ],
                     ),
+                    if (widget.round['status'] == 'live' && groupIds.contains(widget.uid))
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FinishCardButton(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: group.id),
+                      ),
                     const Divider(height: 32),
                     LeaderboardPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
+                    if (widget.isAdmin) ...[
+                      const Divider(height: 32),
+                      RoundEndPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round),
+                    ],
                     const Divider(height: 32),
                     _Scoreboard(ids: allIds, latest: latest, holes: holes, pars: _pars ?? [for (var i = 0; i < 18; i++) 4], myId: widget.uid),
                   ],

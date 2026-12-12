@@ -55,6 +55,7 @@ void main() {
     expect(rankLabel(1, false), '1');
     expect(rankLabel(3, true), 'T3');
     expect(rankLabel(null, false), '-');
+    expect(rankLabel(null, false, incomplete: true), 'Inc');
     expect(toParText(0), 'E');
     expect(toParText(2), '+2');
     expect(toParText(-3), '-3');
@@ -65,6 +66,11 @@ void main() {
     expect(statusLine(null), 'No scores yet.');
     expect(statusLine({'ready': true, 'provisional': true}), startsWith('Provisional'));
     expect(statusLine({'ready': true, 'provisional': false}), 'Final.');
+    expect(statusLine({'ready': true, 'provisional': false, 'ended': true, 'amendments': 0}), 'Final.');
+    expect(statusLine({'ready': true, 'provisional': false, 'ended': true, 'amendments': 2}), 'Final, amended 2 times by the organizer.');
+    expect(statusLine({'ready': true, 'provisional': false, 'ended': true, 'amendments': 1}), contains('1 time by'));
+    expect(statusLine({'ready': true, 'roundStatus': 'cancelled'}), startsWith('Cancelled'));
+    expect(statusLine({'ready': true, 'provisional': true, 'outstanding': 2}), contains('2 cards are not finished'));
     expect(statusLine({'ready': false}), contains('Add a course'));
   });
 

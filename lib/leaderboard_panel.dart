@@ -100,7 +100,7 @@ class _LeaderboardPanelState extends State<LeaderboardPanel> {
                           DataRow(
                             color: entries[i].playerId == widget.myId ? WidgetStatePropertyAll(theme.colorScheme.primaryContainer.withValues(alpha: 0.4)) : null,
                             cells: [
-                              DataCell(Text(rankLabel(entries[i].rank, entries[i].tied))),
+                              DataCell(Text(rankLabel(entries[i].rank, entries[i].tied, incomplete: entries[i].incomplete))),
                               DataCell(Text('${list[i]}${entries[i].playerId == widget.myId ? ' (you)' : ''}${entries[i].withdrawn ? ' (withdrawn)' : ''}')),
                               DataCell(
                                 entries[i].noHandicap
