@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'create_tournament_page.dart';
 import 'dialog_utils.dart';
+import 'follow_button.dart';
 import 'tournament_screen.dart';
 import 'watch_link.dart';
 
@@ -146,6 +147,7 @@ class TournamentsPanel extends StatelessWidget {
             );
           },
         ),
+        _WatchingList(uid: uid),
       ],
     );
   }
@@ -182,6 +184,74 @@ class _JoinDialogState extends State<_JoinDialog> {
         TextButton(onPressed: () => popDialog(context), child: const Text('Cancel')),
         FilledButton(onPressed: () => popDialog(context, _code.text), child: const Text('Join')),
       ],
+    );
+  }
+}
+
+// The public tournaments this person follows as a spectator (set with Follow on a tournament they were sent a link to).
+// Shown only when there is at least one.
+class _WatchingList extends StatelessWidget {
+  const _WatchingList({required this.uid});
+
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('players').doc(uid).collection('following').snapshots(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? [];
+        if (docs.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 24),
+            Text('Watching', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            for (final d in docs) _WatchedTile(key: ValueKey(d.id), uid: uid, tournamentId: d.id),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _WatchedTile extends StatelessWidget {
+  const _WatchedTile({super.key, required this.uid, required this.tournamentId});
+
+  final String uid;
+  final String tournamentId;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('tournaments').doc(tournamentId).snapshots(),
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data();
+        // A tournament that went private, was suspended or no longer exists cannot be read: offer to drop it.
+        if (snapshot.hasError || (snapshot.connectionState != ConnectionState.waiting && data == null)) {
+          return Card(
+            child: ListTile(
+              title: const Text('No longer available'),
+              subtitle: const Text('It may have gone private or been removed.'),
+              trailing: TextButton(onPressed: () => setFollowing(context, tournamentId, false), child: const Text('Remove')),
+            ),
+          );
+        }
+        if (data == null) return const SizedBox.shrink();
+        final dates = [data['startDate'], data['endDate']].whereType<String>().join(' to ');
+        return Card(
+          child: ListTile(
+            title: Text('${data['name']}'),
+            subtitle: Text('watching${dates.isEmpty ? '' : ' · $dates'}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => TournamentScreen(tournamentId: tournamentId, uid: uid)),
+            ),
+          ),
+        );
+      },
     );
   }
 }

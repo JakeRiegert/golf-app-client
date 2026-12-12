@@ -1,12 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'follow_button.dart';
 import 'players_section.dart';
 import 'rounds_section.dart';
 import 'score_section.dart';
+import 'share_helper.dart';
 import 'spectator_rounds.dart';
 import 'teams_section.dart';
 import 'tournament_overview.dart';
+import 'watch_link.dart';
 
 // One tournament, split into pages (tabs) so a phone shows one thing at a time:
 // Overview (state, invite code, Start/Edit), Teams, Players and Rounds.
@@ -65,6 +68,18 @@ class TournamentScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text('${data['name']}', overflow: TextOverflow.ellipsis),
+          actions: [
+            FollowButton(tournamentId: tournamentId, uid: uid),
+            IconButton(
+              tooltip: 'Share this tournament',
+              icon: const Icon(Icons.ios_share),
+              onPressed: () => shareLink(
+                context,
+                message: spectatorMessage('${data['name']}'),
+                link: watchLink(Uri.base, tournamentId),
+              ),
+            ),
+          ],
           bottom: const TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,

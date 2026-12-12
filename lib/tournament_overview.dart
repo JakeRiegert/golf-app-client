@@ -7,6 +7,7 @@ import 'activity_feed.dart';
 import 'date_field.dart';
 import 'dialog_utils.dart';
 import 'input_parsing.dart';
+import 'share_helper.dart';
 import 'tournament_leaderboard_panel.dart';
 import 'watch_link.dart';
 
@@ -55,6 +56,15 @@ class TournamentOverview extends StatelessWidget {
                   Row(
                     children: [
                       const Expanded(child: _Line('Spectator link', 'Anyone signed in can watch with it')),
+                      IconButton(
+                        tooltip: 'Share the spectator link',
+                        icon: const Icon(Icons.ios_share),
+                        onPressed: () => shareLink(
+                          context,
+                          message: spectatorMessage('${data['name']}'),
+                          link: watchLink(Uri.base, tournamentId),
+                        ),
+                      ),
                       IconButton(
                         tooltip: 'Copy the spectator link',
                         icon: const Icon(Icons.link),
