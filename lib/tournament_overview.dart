@@ -8,6 +8,7 @@ import 'date_field.dart';
 import 'dialog_utils.dart';
 import 'input_parsing.dart';
 import 'tournament_leaderboard_panel.dart';
+import 'watch_link.dart';
 
 // The Overview page of a tournament: who you are in it, its state, the invite code, and (for admins) the
 // Edit, Start and Reopen actions. Teams, players and rounds each have their own page.
@@ -17,18 +18,21 @@ class TournamentOverview extends StatelessWidget {
     required this.tournamentId,
     required this.uid,
     required this.data,
+    this.watching = false,
   });
 
   final String tournamentId;
   final String uid;
   final Map<String, dynamic> data;
+  // True for someone watching a public tournament without being on its roster: no invite code, no organizer tools.
+  final bool watching;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isOrganizer = data['organizerId'] == uid;
     final isAdmin = isOrganizer || data['coAdminId'] == uid;
-    final role = isOrganizer ? 'organizer' : (isAdmin ? 'co-admin' : 'player');
+    final role = watching ? 'watching (view only)' : (isOrganizer ? 'organizer' : (isAdmin ? 'co-admin' : 'player'));
     final started = data['startedAt'] != null;
     final dates = [data['startDate'], data['endDate']].whereType<String>().join(' to ');
     return Column(
@@ -47,6 +51,25 @@ class TournamentOverview extends StatelessWidget {
                 _Line('Who can watch', data['visibility'] == 'public' ? 'Public: anyone signed in' : 'Private: members only'),
                 if (dates.isNotEmpty) _Line('Dates', dates),
                 if (data['wagerPotAmount'] is num) _Line('Team pot', '\$${data['wagerPotAmount']}'),
+                if (!watching && data['visibility'] == 'public')
+                  Row(
+                    children: [
+                      const Expanded(child: _Line('Spectator link', 'Anyone signed in can watch with it')),
+                      IconButton(
+                        tooltip: 'Copy the spectator link',
+                        icon: const Icon(Icons.link),
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: watchLink(Uri.base, tournamentId)));
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(const SnackBar(content: Text('Spectator link copied')));
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                if (!watching)
                 StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                   stream: FirebaseFirestore.instance
                       .collection('tournaments')

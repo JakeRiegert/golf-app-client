@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'create_tournament_page.dart';
 import 'dialog_utils.dart';
 import 'tournament_screen.dart';
+import 'watch_link.dart';
 
 // The Tournaments tab: two buttons (new tournament, join with a code) and a live list of every
 // tournament this user is on the roster of. Tap one to open it. Reads are Firestore listeners; creating
@@ -78,6 +79,12 @@ class TournamentsPanel extends StatelessWidget {
     }
   }
 
+  Future<void> _watch(BuildContext context) async {
+    final id = await showDialog<String>(context: context, builder: (_) => const _WatchDialog());
+    if (id == null || !context.mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TournamentScreen(tournamentId: id, uid: uid)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -99,6 +106,14 @@ class TournamentsPanel extends StatelessWidget {
                 onPressed: () => _join(context),
                 icon: const Icon(Icons.login),
                 label: const Text('Join'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _watch(context),
+                icon: const Icon(Icons.visibility_outlined),
+                label: const Text('Watch'),
               ),
             ),
           ],
@@ -166,6 +181,59 @@ class _JoinDialogState extends State<_JoinDialog> {
       actions: [
         TextButton(onPressed: () => popDialog(context), child: const Text('Cancel')),
         FilledButton(onPressed: () => popDialog(context, _code.text), child: const Text('Join')),
+      ],
+    );
+  }
+}
+
+// Paste a spectator link (or a tournament id) to watch a public tournament without joining it.
+class _WatchDialog extends StatefulWidget {
+  const _WatchDialog();
+
+  @override
+  State<_WatchDialog> createState() => _WatchDialogState();
+}
+
+class _WatchDialogState extends State<_WatchDialog> {
+  final _link = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _link.dispose();
+    super.dispose();
+  }
+
+  void _go() {
+    final id = parseTournamentRef(_link.text);
+    if (id == null) {
+      setState(() => _error = 'That is not a tournament link. To join with an invite code, use Join.');
+      return;
+    }
+    popDialog(context, id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Watch a tournament'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Paste the spectator link the organizer shared. It works for public tournaments, and you only watch: you do not join.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _link,
+            autofocus: true,
+            decoration: InputDecoration(labelText: 'Spectator link', errorText: _error, border: const OutlineInputBorder()),
+            onSubmitted: (_) => _go(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => popDialog(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _go, child: const Text('Watch')),
       ],
     );
   }

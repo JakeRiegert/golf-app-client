@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'players_section.dart';
 import 'rounds_section.dart';
 import 'score_section.dart';
+import 'spectator_rounds.dart';
 import 'teams_section.dart';
 import 'tournament_overview.dart';
 
@@ -22,12 +23,13 @@ class TournamentScreen extends StatelessWidget {
       stream: tournament.snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          // Rules refuse non-admins a suspended tournament, so this is what a member sees.
+          // The rules refuse a private tournament to anyone not on its roster, a suspended one to non-admins, and say
+          // the same thing for a tournament that does not exist.
           return Scaffold(
             appBar: AppBar(title: const Text('Tournament unavailable')),
-            body: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text('It may be suspended.\n${snapshot.error}'),
+            body: const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('This tournament is private, suspended, or does not exist. Ask the organizer for an invite code or a link to a public tournament.'),
             ),
           );
         }
@@ -40,7 +42,58 @@ class TournamentScreen extends StatelessWidget {
         }
         final isAdmin = data['organizerId'] == uid || data['coAdminId'] == uid;
         final started = data['startedAt'] != null;
-        return DefaultTabController(
+        // On the roster or not: someone who is not is watching a public tournament and gets the read-only pages.
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: tournament.collection('players').doc(uid).snapshots(),
+          builder: (context, roster) {
+            if (!isAdmin && !roster.hasData && !roster.hasError) {
+              return Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator()));
+            }
+            final member = isAdmin || (roster.data?.exists ?? false);
+            if (!member) return _watching(context, data);
+            return _member(context, data, isAdmin: isAdmin, started: started);
+          },
+        );
+      },
+    );
+  }
+
+  // Someone watching a public tournament: the overview, teams, players and each round's leaderboard, read only.
+  Widget _watching(BuildContext context, Map<String, dynamic> data) {
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('${data['name']}', overflow: TextOverflow.ellipsis),
+          bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: [Tab(text: 'Overview'), Tab(text: 'Teams'), Tab(text: 'Players'), Tab(text: 'Rounds')],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _Page(child: TournamentOverview(tournamentId: tournamentId, uid: uid, data: data, watching: true)),
+            _Page(child: TeamsSection(tournamentId: tournamentId, canEdit: false)),
+            _Page(
+              child: PlayersSection(
+                tournamentId: tournamentId,
+                uid: uid,
+                canEdit: false,
+                started: data['startedAt'] != null,
+                organizerId: data['organizerId'] as String?,
+                coAdminId: data['coAdminId'] as String?,
+              ),
+            ),
+            _Page(child: SpectatorRounds(tournamentId: tournamentId, uid: uid)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _member(BuildContext context, Map<String, dynamic> data, {required bool isAdmin, required bool started}) {
+    return DefaultTabController(
           length: 5,
           child: Scaffold(
             appBar: AppBar(
@@ -77,8 +130,6 @@ class TournamentScreen extends StatelessWidget {
             ),
           ),
         );
-      },
-    );
   }
 }
 

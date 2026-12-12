@@ -4,7 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'dialog_utils.dart';
+import 'tournament_screen.dart';
 import 'tournaments_panel.dart';
+import 'watch_link.dart';
 
 // Signed-in home, in two pages (bottom tabs): the tournaments you are on the roster of, and your
 // profile. Each tournament then opens its own pages (Overview, Teams, Players, Rounds).
@@ -40,10 +42,21 @@ class _HomeScreenState extends State<HomeScreen> {
   DocumentReference<Map<String, dynamic>> get _privateDoc =>
       _profileDoc.collection('private').doc('profile');
 
+  // A spectator link (https://<site>/?watch=<id>) opens that tournament once, right after sign-in.
+  static bool _linkHandled = false;
+
   @override
   void initState() {
     super.initState();
     _syncProfile();
+    final watch = _linkHandled ? null : parseTournamentRef(Uri.base.toString());
+    if (watch != null) {
+      _linkHandled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => TournamentScreen(tournamentId: watch, uid: widget.user.uid)));
+      });
+    }
   }
 
   @override
