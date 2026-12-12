@@ -1,0 +1,87 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:golf_app_client/activity_model.dart';
+
+// Every kind of event the server writes (functions/src/activity.ts ACTIVITY_TYPES) must read as a sentence. If a new type
+// is added there and not here, the last test fails, so a player never sees a raw type name.
+
+const types = [
+  'tournament_started', 'tournament_reopened', 'tournament_updated', 'teams_created', 'team_updated', 'team_assigned',
+  'handicap_changed', 'co_admin_changed', 'player_joined', 'player_removed', 'team_deleted', 'round_created', 'round_updated',
+  'round_deleted', 'round_started', 'groups_changed', 'tee_time_changed', 'round_players_changed', 'round_ended',
+  'round_cancelled', 'score_corrected', 'playing_handicap_changed', 'card_incomplete', 'card_marked_incomplete',
+  'late_score_added',
+];
+
+String name(String id) => const {'jake': 'Jake', 'sam': 'Sam', 'alex': 'Alex'}[id] ?? id;
+
+FeedEvent event(String type, {String? actor = 'jake', String? target, Map<String, dynamic> changes = const {}, Map<String, dynamic> data = const {}, DateTime? at}) =>
+    FeedEvent.fromMap('e-$type', {'type': type, 'actorId': actor, 'targetPlayerId': target, 'changes': changes, 'data': data, 'at': at});
+
+void main() {
+  test('every event type reads as a sentence, never a raw type name', () {
+    for (final type in types) {
+      final line = describeEvent(event(type, target: 'sam', data: {'number': 2}), name);
+      expect(line, isNotEmpty, reason: type);
+      expect(line, isNot(contains('_')), reason: type);
+      expect(line, isNot('Something changed in the tournament.'), reason: type);
+      expect(line.endsWith('.'), isTrue, reason: type);
+    }
+  });
+
+  test('a score correction says who, which hole, old and new, and why', () {
+    final line = describeEvent(
+      event('score_corrected', target: 'sam', changes: {'hole4': {'from': 7, 'to': 5}}, data: {'number': 1, 'hole': 4, 'kind': 'played', 'reason': 'Misread the card'}),
+      name,
+    );
+    expect(line, "Jake corrected Sam's score on hole 4 in Round 1 from 7 to 5. Reason: Misread the card.");
+  });
+
+  test('says You for the signed-in player', () {
+    final line = describeEvent(event('score_corrected', target: 'sam', changes: {'hole1': {'from': 4, 'to': 3}}, data: {'number': 1, 'hole': 1}), name, me: 'sam');
+    expect(line, startsWith('Jake corrected your score'));
+    expect(describeEvent(event('player_joined', actor: 'sam', target: 'sam'), name, me: 'sam'), 'You joined the tournament.');
+  });
+
+  test('handicap lines show the value and the previous one', () {
+    expect(describeEvent(event('handicap_changed', target: 'alex', changes: {'handicap': {'from': null, 'to': 9.4}}), name), "Jake set Alex's handicap to 9.4.");
+    expect(describeEvent(event('playing_handicap_changed', target: 'sam', changes: {'handicap': {'from': 18, 'to': 12}}, data: {'number': 1, 'reason': 'Wrong index'}), name),
+        "Jake set Sam's handicap for Round 1 to 12 (was 18). Reason: Wrong index.");
+    expect(describeEvent(event('playing_handicap_changed', target: 'sam', changes: {'handicap': {'from': 12, 'to': null}}, data: {'number': 1}), name),
+        "Jake removed Sam's handicap override for Round 1.");
+  });
+
+  test('round lines name the round, the date and the course', () {
+    expect(describeEvent(event('round_created', data: {'number': 2, 'name': 'Day 2', 'date': '2026-11-14', 'courseName': 'Four Bridges'}), name),
+        'Jake added Round 2 (Day 2) on 2026-11-14 at Four Bridges.');
+    expect(describeEvent(event('round_ended', data: {'number': 1, 'incompleteCards': 3}), name), contains('3 cards are incomplete'));
+    expect(describeEvent(event('round_cancelled', data: {'number': 3, 'reason': 'Weather'}), name), contains('Reason: Weather.'));
+  });
+
+  test('incomplete marks list the players', () {
+    final line = describeEvent(event('card_marked_incomplete', data: {'number': 1, 'marked': ['sam', 'alex'], 'cleared': [], 'reason': null}), name);
+    expect(line, 'Jake marked Sam and Alex incomplete in Round 1.');
+    expect(event('card_marked_incomplete', data: {'marked': ['sam', 'alex']}).people(), {'jake', 'sam', 'alex'});
+  });
+
+  test('team and co-admin lines', () {
+    expect(describeEvent(event('teams_created', data: {'count': 2, 'names': ['Red', 'Blue']}), name), 'Jake created 2 teams: Red and Blue.');
+    expect(describeEvent(event('team_assigned', target: 'sam', changes: {'teamId': {'from': null, 'to': 't1'}}, data: {'teamName': 'Red'}), name), 'Jake put Sam on Red.');
+    expect(describeEvent(event('co_admin_changed', target: 'sam', changes: {'coAdminId': {'from': null, 'to': 'sam'}}), name), 'Jake made Sam the co-admin.');
+    expect(describeEvent(event('co_admin_changed', target: 'sam', changes: {'coAdminId': {'from': 'sam', 'to': null}}), name), 'Jake removed Sam as co-admin.');
+  });
+
+  test('merging keeps one copy of each event, newest first', () {
+    final a = FeedEvent.fromMap('a', {'type': 'x', 'at': DateTime(2026, 12, 1)});
+    final b = FeedEvent.fromMap('b', {'type': 'x', 'at': DateTime(2026, 12, 3)});
+    final c = FeedEvent.fromMap('c', {'type': 'x', 'at': null});
+    expect(mergeEvents([[a, b], [b, c]]).map((e) => e.id), ['c', 'b', 'a']);
+  });
+
+  test('times read as today, yesterday or a date', () {
+    final now = DateTime(2026, 12, 12, 17, 0);
+    expect(whenText(DateTime(2026, 12, 12, 16, 31), now), 'Today 4:31 pm');
+    expect(whenText(DateTime(2026, 12, 11, 9, 5), now), 'Yesterday 9:05 am');
+    expect(whenText(DateTime(2026, 11, 3, 0, 7), now), 'Nov 3, 12:07 am');
+    expect(whenText(null, now), 'just now');
+  });
+}

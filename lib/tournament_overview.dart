@@ -3,6 +3,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'activity_feed.dart';
 import 'date_field.dart';
 import 'dialog_utils.dart';
 import 'input_parsing.dart';
@@ -82,6 +83,8 @@ class TournamentOverview extends StatelessWidget {
         // Shows itself once a round has scores; spectators of a public tournament see it too.
         const SizedBox(height: 12),
         TournamentLeaderboardPanel(tournamentId: tournamentId, myId: uid),
+        const SizedBox(height: 12),
+        ActivityFeed(tournamentId: tournamentId, uid: uid, isAdmin: isAdmin),
         if (isAdmin) ...[
           const SizedBox(height: 12),
           AdminActions(tournamentId: tournamentId, data: data, started: started),
