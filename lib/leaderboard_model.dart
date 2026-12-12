@@ -117,3 +117,54 @@ String statusLine(Map? standings) {
   }
   return 'Provisional: updates as scores come in.';
 }
+
+// ---- The tournament leaderboard: every round's result added up (tournaments/{id}/standings/strokePlay). ----
+// Rows have the same shape as a round's (gross and net with total, toPar, rank, tied; thru, incomplete, ...), so
+// entriesFor reads them too. On top of that each row carries a per-round breakdown, and the document lists the
+// rounds that count in the order they were played.
+
+class OverallRoundInfo {
+  const OverallRoundInfo({required this.id, required this.label, required this.ended});
+
+  final String id;
+  // "R1", "R2": by position in the order played, or the round's own name when it has one.
+  final String label;
+  final bool ended;
+}
+
+List<OverallRoundInfo> overallRounds(Map? standings) {
+  final rounds = (standings?['rounds'] as List?) ?? const [];
+  return [
+    for (var i = 0; i < rounds.length; i++)
+      OverallRoundInfo(
+        id: '${(rounds[i] as Map)['id']}',
+        label: ((rounds[i] as Map)['name'] as String?)?.isNotEmpty == true ? '${(rounds[i] as Map)['name']}' : 'R${i + 1}',
+        ended: (rounds[i] as Map)['ended'] == true,
+      ),
+  ];
+}
+
+// One player's score to par in one round on the board being shown; null when they have no number there.
+int? roundToPar(Map? standings, String playerId, String roundId, LeaderboardView view) {
+  final rows = (standings?['rows'] as List?) ?? const [];
+  for (final raw in rows) {
+    final row = raw as Map;
+    if ('${row['playerId']}' != playerId) continue;
+    final entry = ((row['rounds'] as Map?)?[roundId] as Map?)?[view == LeaderboardView.gross ? 'gross' : 'net'] as Map?;
+    return _int(entry?['toPar']);
+  }
+  return null;
+}
+
+// What to say above the tournament board.
+String overallStatusLine(Map? standings) {
+  if (standings == null || standings['ready'] != true) return 'No scores yet.';
+  final counted = (standings['roundsCounted'] as num?)?.toInt() ?? 0;
+  final ended = (standings['roundsEnded'] as num?)?.toInt() ?? 0;
+  final rounds = '$counted ${counted == 1 ? 'round' : 'rounds'}';
+  if (standings['ended'] == true) {
+    final amended = (standings['amendments'] as num?)?.toInt() ?? 0;
+    return amended == 0 ? 'Final after $rounds.' : 'Final after $rounds, amended $amended ${amended == 1 ? 'time' : 'times'} by the organizer.';
+  }
+  return 'Provisional: $ended of $rounds ended, updates as scores come in.';
+}

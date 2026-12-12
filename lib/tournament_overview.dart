@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'date_field.dart';
 import 'dialog_utils.dart';
 import 'input_parsing.dart';
+import 'tournament_leaderboard_panel.dart';
 
 // The Overview page of a tournament: who you are in it, its state, the invite code, and (for admins) the
 // Edit, Start and Reopen actions. Teams, players and rounds each have their own page.
@@ -78,6 +79,9 @@ class TournamentOverview extends StatelessWidget {
             ),
           ),
         ),
+        // Shows itself once a round has scores; spectators of a public tournament see it too.
+        const SizedBox(height: 12),
+        TournamentLeaderboardPanel(tournamentId: tournamentId, myId: uid),
         if (isAdmin) ...[
           const SizedBox(height: 12),
           AdminActions(tournamentId: tournamentId, data: data, started: started),

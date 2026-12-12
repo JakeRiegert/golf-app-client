@@ -78,4 +78,62 @@ void main() {
     expect(entriesFor(null, LeaderboardView.gross), isEmpty);
     expect(entriesFor({'rows': []}, LeaderboardView.net), isEmpty);
   });
+
+  group('tournament leaderboard', () {
+    final overall = {
+      'ready': true,
+      'roundsCounted': 2,
+      'roundsEnded': 1,
+      'provisional': true,
+      'rounds': [
+        {'id': 'r1', 'name': null, 'ended': true},
+        {'id': 'r2', 'name': 'Sunday', 'ended': false},
+      ],
+      'rows': [
+        {
+          'playerId': 'a',
+          'thru': 27,
+          'gross': {'total': 100, 'toPar': 1, 'rank': 1, 'tied': false},
+          'net': null,
+          'rounds': {
+            'r1': {'gross': {'total': 72, 'toPar': 0}},
+            'r2': {'gross': {'total': 28, 'toPar': 1}},
+          },
+        },
+        {
+          'playerId': 'b',
+          'thru': 27,
+          'incomplete': true,
+          'gross': {'total': 105, 'toPar': 6, 'rank': null, 'tied': false},
+        },
+      ],
+    };
+
+    test('lists the rounds in order, labelled R1.. or by name', () {
+      final rounds = overallRounds(overall);
+      expect(rounds.map((r) => r.label), ['R1', 'Sunday']);
+      expect(rounds.map((r) => r.ended), [true, false]);
+      expect(overallRounds(null), isEmpty);
+    });
+
+    test('reads one round score to par per player and board', () {
+      expect(roundToPar(overall, 'a', 'r2', LeaderboardView.gross), 1);
+      expect(roundToPar(overall, 'a', 'r1', LeaderboardView.gross), 0);
+      expect(roundToPar(overall, 'a', 'r1', LeaderboardView.net), isNull);
+      expect(roundToPar(overall, 'b', 'r1', LeaderboardView.gross), isNull);
+      expect(roundToPar(overall, 'zz', 'r1', LeaderboardView.gross), isNull);
+    });
+
+    test('shares the round board row reading, including Inc for an unplaced player', () {
+      final entries = entriesFor(overall, LeaderboardView.gross);
+      expect(entries.map((e) => rankLabel(e.rank, e.tied, incomplete: e.incomplete)), ['1', 'Inc']);
+    });
+
+    test('says whether the tournament board is provisional or final', () {
+      expect(overallStatusLine(null), 'No scores yet.');
+      expect(overallStatusLine(overall), 'Provisional: 1 of 2 rounds ended, updates as scores come in.');
+      expect(overallStatusLine({'ready': true, 'ended': true, 'roundsCounted': 3, 'amendments': 0}), 'Final after 3 rounds.');
+      expect(overallStatusLine({'ready': true, 'ended': true, 'roundsCounted': 1, 'amendments': 1}), 'Final after 1 round, amended 1 time by the organizer.');
+    });
+  });
 }
