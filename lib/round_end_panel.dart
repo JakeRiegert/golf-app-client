@@ -134,13 +134,17 @@ class _RoundEndPanelState extends State<RoundEndPanel> {
     ).whenComplete(reason.dispose);
   }
 
+  bool get _skins => (widget.round['skins'] as Map?)?['enabled'] == true;
+
   Future<void> _end() async {
-    if (!await _ask('End the round?', 'Players can no longer change scores. You can still correct anything, and everyone is told.', 'End round') || !mounted) return;
+    final skins = _skins ? ' Skins pay out on the holes every group played.' : '';
+    if (!await _ask('End the round?', 'Players can no longer change scores. You can still correct anything, and everyone is told.$skins', 'End round') || !mounted) return;
     await _do(() => _run(context, 'endRound', _ids, done: 'Round ended.'));
   }
 
   Future<void> _cancel() async {
-    final reason = await _askReason('Cancel the round?', 'Scores stay on record but do not count, and everyone is told.', 'Cancel round');
+    final skins = _skins ? ' Every skins entry is returned.' : '';
+    final reason = await _askReason('Cancel the round?', 'Scores stay on record but do not count, and everyone is told.$skins', 'Cancel round');
     if (reason == null || !mounted) return;
     await _do(() => _run(context, 'cancelRound', {..._ids, if (reason.isNotEmpty) 'reason': reason}, done: 'Round cancelled.'));
   }

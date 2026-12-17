@@ -22,7 +22,7 @@ String holeLine(Map<String, dynamic> hole, String Function(String id) name) {
     case 'tied':
       return 'Hole $number: tied at $score (${leaders.join(', ')}), no skin';
     case 'none':
-      return 'Hole $number: no skin';
+      return 'Hole $number: no skin${hole['cutShort'] == true ? ' (not every group played it)' : ''}';
     default:
       final lead = leaders.isEmpty ? '' : ', low so far $score (${leaders.join(', ')})';
       return 'Hole $number: waiting on $waiting${lead.isEmpty ? '' : lead}';

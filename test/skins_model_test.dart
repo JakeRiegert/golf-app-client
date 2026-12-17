@@ -17,6 +17,7 @@ void main() {
     expect(holeLine({'hole': 1, 'status': 'won', 'winnerId': 'a', 'score': 3}, name), 'Hole 1: Alex wins with 3');
     expect(holeLine({'hole': 2, 'status': 'tied', 'score': 4, 'leaders': ['a', 's']}, name), 'Hole 2: tied at 4 (Alex, Sam), no skin');
     expect(holeLine({'hole': 3, 'status': 'none'}, name), 'Hole 3: no skin');
+    expect(holeLine({'hole': 3, 'status': 'none', 'cutShort': true}, name), 'Hole 3: no skin (not every group played it)');
     expect(holeLine({'hole': 4, 'status': 'open', 'waitingOn': 2, 'leaders': ['s'], 'score': 3}, name), 'Hole 4: waiting on 2, low so far 3 (Sam)');
     expect(holeLine({'hole': 6, 'status': 'won', 'winnerId': 'me', 'score': 3}, (_) => 'You'), 'Hole 6: You win with 3');
     expect(holeLine({'hole': 5, 'status': 'open', 'waitingOn': 4, 'leaders': [], 'score': null}, name), 'Hole 5: waiting on 4');
