@@ -184,15 +184,30 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
       return '$actor ended $round.${incomplete > 0 ? ' $incomplete ${incomplete == 1 ? 'card is' : 'cards are'} incomplete.' : ''} Only the organizer can change scores now.';
     case 'round_cancelled':
       return '$actor cancelled $round. Its scores are kept but do not count.$because';
+    case 'skins_settings_changed':
+      if (e.data['enabled'] != true) return '$actor turned skins off for $round.';
+      final entry = e.data['entry'];
+      final cleared = (e.data['answersCleared'] as num?)?.toInt() ?? 0;
+      return '$actor set skins for $round${entry is num ? ': \$${_number(entry)} entry' : ''}.${cleared > 0 ? ' The terms changed, so answer in or out again.' : ''}';
+    case 'skins_entry_set':
+      return '$actor put $target ${e.data['in'] == true ? 'in' : 'out of'} skins for $round.';
+    case 'skins_answer_voided':
+      return 'An earlier score arrived late, so ${whose(e.targetPlayerId)} later skins answer for $round no longer counts: ${e.data['in'] == true ? 'in' : 'out'}.';
     case 'score_corrected':
+    case 'own_score_corrected':
       final entry = e.changes.entries.isEmpty ? null : e.changes.entries.first.value;
       final from = entry is Map ? entry['from'] : null;
       final to = entry is Map ? entry['to'] : null;
       final hole = e.data['hole'];
       final pickup = e.data['kind'] == 'pickup' ? ' (pickup)' : '';
+      final moved = _skinsMoved(e.data['skins'], whom);
+      if (e.type == 'own_score_corrected') {
+        final theirs = e.actorId == me ? 'YOUR OWN' : 'their OWN';
+        return '$actor changed $theirs score on hole $hole in $round${from == null ? '' : ' from ${_number(from)}'} to ${_number(to)}$pickup.$because$moved';
+      }
       return from == null
-          ? '$actor entered ${whose(e.targetPlayerId)} score on hole $hole in $round: ${_number(to)}$pickup.$because'
-          : "$actor corrected ${whose(e.targetPlayerId)} score on hole $hole in $round from ${_number(from)} to ${_number(to)}$pickup.$because";
+          ? '$actor entered ${whose(e.targetPlayerId)} score on hole $hole in $round: ${_number(to)}$pickup.$because$moved'
+          : "$actor corrected ${whose(e.targetPlayerId)} score on hole $hole in $round from ${_number(from)} to ${_number(to)}$pickup.$because$moved";
     case 'playing_handicap_changed':
       final change = e.changes['handicap'];
       final from = change is Map ? change['from'] : null;
@@ -214,6 +229,18 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
     default:
       return 'Something changed in the tournament.';
   }
+}
+
+// What a correction did to skins and money, when it did anything.
+String _skinsMoved(Object? skins, String Function(String? id) whom) {
+  if (skins is! Map) return '';
+  final parts = <String>[
+    for (final h in (skins['holes'] as List?) ?? const [])
+      'hole ${(h as Map)['hole']} now ${h['to'] == null ? 'has no skin' : 'goes to ${whom('${h['to']}')}'}',
+    for (final e in ((skins['money'] as Map?) ?? const {}).entries)
+      '${whom('${e.key}')} ${(e.value as num) > 0 ? '+' : '-'}\$${_number((e.value as num).abs() / 100)}',
+  ];
+  return parts.isEmpty ? '' : ' Skins moved: ${parts.join(', ')}.';
 }
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

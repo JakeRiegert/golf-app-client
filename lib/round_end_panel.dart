@@ -284,7 +284,7 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
       return;
     }
     // Kept inside the dialog so what was typed is not lost when the reason is missing.
-    if (widget.ended && _reason.text.trim().isEmpty) {
+    if ((widget.ended || widget.handicap) && _reason.text.trim().isEmpty) {
       showErrorMessage(context, 'Add a short reason: everyone in the tournament will see this change');
       return;
     }
@@ -327,7 +327,9 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
               ),
               TextField(
                 controller: _reason,
-                decoration: InputDecoration(labelText: widget.ended ? 'Reason (required, everyone sees it)' : 'Reason (optional, everyone sees it)'),
+                decoration: InputDecoration(labelText: widget.ended || widget.handicap
+                    ? 'Reason (required, everyone sees it)'
+                    : 'Reason (required for your own score, everyone sees it)'),
               ),
             ],
           ),

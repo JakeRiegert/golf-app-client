@@ -1,0 +1,49 @@
+// The plain words the skins screens show. No Firebase and no widgets, so they are unit-tested.
+
+/// "$10", "$33.33", "-$10" or "+$50" from whole cents.
+String money(num? cents, {bool signed = false}) {
+  if (cents == null) return '-';
+  final whole = cents.abs().toInt();
+  final dollars = whole % 100 == 0 ? '${whole ~/ 100}' : '${whole ~/ 100}.${(whole % 100).toString().padLeft(2, '0')}';
+  final sign = cents < 0 ? '-' : (signed && cents > 0 ? '+' : '');
+  return '$sign\$$dollars';
+}
+
+/// One hole of the field document as a sentence. [name] gives a player's name for an id.
+String holeLine(Map<String, dynamic> hole, String Function(String id) name) {
+  final number = (hole['hole'] as num).toInt();
+  final score = (hole['score'] as num?)?.toInt();
+  final leaders = [for (final id in (hole['leaders'] as List?) ?? const []) name('$id')];
+  final waiting = (hole['waitingOn'] as num?)?.toInt() ?? 0;
+  switch (hole['status']) {
+    case 'won':
+      final winner = name('${hole['winnerId']}');
+      return 'Hole $number: $winner ${winner == 'You' ? 'win' : 'wins'} with $score';
+    case 'tied':
+      return 'Hole $number: tied at $score (${leaders.join(', ')}), no skin';
+    case 'none':
+      return 'Hole $number: no skin';
+    default:
+      final lead = leaders.isEmpty ? '' : ', low so far $score (${leaders.join(', ')})';
+      return 'Hole $number: waiting on $waiting${lead.isEmpty ? '' : lead}';
+  }
+}
+
+/// The review sentence shown before the organizer saves, and again on the round.
+String termsLine({required bool everyone, required bool unansweredIn, required bool net, int? entryCents}) {
+  return [
+    if (entryCents != null) '${money(entryCents)} entry',
+    net ? 'net' : 'gross',
+    'ties wash',
+    everyone ? 'everyone is in' : 'players choose, unanswered are ${unansweredIn ? 'IN' : 'OUT'}',
+    'locks when play starts',
+  ].join(' · ');
+}
+
+/// Dollars typed by the organizer, or null when it is not an amount the server takes.
+double? parseEntry(String text) {
+  final clean = text.trim().replaceFirst('\$', '');
+  if (!RegExp(r'^\d{1,5}(\.\d{1,2})?$').hasMatch(clean)) return null;
+  final value = double.parse(clean);
+  return value >= 0.01 && value <= 10000 ? value : null;
+}

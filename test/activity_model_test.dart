@@ -9,7 +9,7 @@ const types = [
   'handicap_changed', 'co_admin_changed', 'player_joined', 'player_removed', 'team_deleted', 'round_created', 'round_updated',
   'round_deleted', 'round_started', 'groups_changed', 'tee_time_changed', 'round_players_changed', 'round_ended',
   'round_cancelled', 'score_corrected', 'playing_handicap_changed', 'card_incomplete', 'card_marked_incomplete',
-  'late_score_added',
+  'late_score_added', 'own_score_corrected', 'skins_settings_changed', 'skins_entry_set', 'skins_answer_voided',
 ];
 
 String name(String id) => const {'jake': 'Jake', 'sam': 'Sam', 'alex': 'Alex'}[id] ?? id;
@@ -34,6 +34,19 @@ void main() {
       name,
     );
     expect(line, "Jake corrected Sam's score on hole 4 in Round 1 from 7 to 5. Reason: Misread the card.");
+  });
+
+  test('an organizer changing their own score is called out, with what it did to skins', () {
+    final line = describeEvent(
+      event('own_score_corrected', target: 'jake', changes: {'hole1': {'from': 4, 'to': 6}}, data: {
+        'number': 1,
+        'hole': 1,
+        'reason': 'Counted wrong',
+        'skins': {'holes': [{'hole': 1, 'from': 'jake', 'to': null}], 'money': {'jake': -1500, 'sam': 1500}},
+      }),
+      name,
+    );
+    expect(line, r'Jake changed their OWN score on hole 1 in Round 1 from 4 to 6. Reason: Counted wrong. Skins moved: hole 1 now has no skin, Jake -$15, Sam +$15.');
   });
 
   test('says You for the signed-in player', () {

@@ -10,6 +10,7 @@ import 'course_page.dart';
 import 'date_field.dart';
 import 'dialog_utils.dart';
 import 'round_planning.dart';
+import 'skins_panel.dart';
 
 // The Rounds page of a tournament (debug harness): a live list of its rounds, each with its groups,
 // read from Firestore; every change goes through the createRound, updateRound and setGroups functions.
@@ -504,6 +505,14 @@ class _RoundCardState extends State<_RoundCard> {
               ),
               const Divider(height: 24),
             ],
+            SkinsPanel(
+              tournamentId: widget.tournamentId,
+              roundId: widget.roundId,
+              round: widget.data,
+              uid: widget.uid,
+              canEdit: widget.canEdit,
+            ),
+            if ((widget.data['skins'] as Map?)?['enabled'] == true || (widget.canEdit && status == 'scheduled')) const Divider(height: 24),
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: _round.collection('groups').orderBy('order').snapshots(),
               builder: (context, snapshot) {

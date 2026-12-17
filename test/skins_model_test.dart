@@ -1,0 +1,37 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:golf_app_client/skins_model.dart';
+
+void main() {
+  String name(String id) => {'a': 'Alex', 's': 'Sam'}[id] ?? id;
+
+  test('money shows whole dollars plainly and cents when there are some', () {
+    expect(money(1000), r'$10');
+    expect(money(3333), r'$33.33');
+    expect(money(5), r'$0.05');
+    expect(money(-1000, signed: true), r'-$10');
+    expect(money(5000, signed: true), r'+$50');
+    expect(money(0, signed: true), r'$0');
+  });
+
+  test('each hole reads as a sentence', () {
+    expect(holeLine({'hole': 1, 'status': 'won', 'winnerId': 'a', 'score': 3}, name), 'Hole 1: Alex wins with 3');
+    expect(holeLine({'hole': 2, 'status': 'tied', 'score': 4, 'leaders': ['a', 's']}, name), 'Hole 2: tied at 4 (Alex, Sam), no skin');
+    expect(holeLine({'hole': 3, 'status': 'none'}, name), 'Hole 3: no skin');
+    expect(holeLine({'hole': 4, 'status': 'open', 'waitingOn': 2, 'leaders': ['s'], 'score': 3}, name), 'Hole 4: waiting on 2, low so far 3 (Sam)');
+    expect(holeLine({'hole': 6, 'status': 'won', 'winnerId': 'me', 'score': 3}, (_) => 'You'), 'Hole 6: You win with 3');
+    expect(holeLine({'hole': 5, 'status': 'open', 'waitingOn': 4, 'leaders': [], 'score': null}, name), 'Hole 5: waiting on 4');
+  });
+
+  test('the review line says what was chosen', () {
+    expect(termsLine(everyone: false, unansweredIn: false, net: true, entryCents: 1000), r'$10 entry · net · ties wash · players choose, unanswered are OUT · locks when play starts');
+    expect(termsLine(everyone: true, unansweredIn: false, net: false), 'gross · ties wash · everyone is in · locks when play starts');
+  });
+
+  test('an entry amount must be a real one with at most two decimals', () {
+    expect(parseEntry('10'), 10);
+    expect(parseEntry(r' $2.50 '), 2.5);
+    for (final bad in ['', '0', '-5', '1.005', '10001', 'ten']) {
+      expect(parseEntry(bad), isNull, reason: bad);
+    }
+  });
+}

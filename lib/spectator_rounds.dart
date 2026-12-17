@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'leaderboard_panel.dart';
+import 'skins_panel.dart';
 
 // The Rounds page for someone watching a public tournament (debug harness, throwaway UI): each round's leaderboard and
 // nothing else. A spectator cannot read scores, check-in or the organizer's tools (the rules refuse them), only the
@@ -61,6 +62,16 @@ class _SpectatorRoundsState extends State<SpectatorRounds> {
               roundId: selected.id,
               round: selected.data(),
               myId: widget.uid,
+            ),
+            const SizedBox(height: 16),
+            SkinsPanel(
+              key: ValueKey('skins-${selected.id}'),
+              tournamentId: widget.tournamentId,
+              roundId: selected.id,
+              round: selected.data(),
+              uid: widget.uid,
+              canEdit: false,
+              spectator: true,
             ),
           ],
         );
