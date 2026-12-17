@@ -163,6 +163,13 @@ class _RoundEndPanelState extends State<RoundEndPanel> {
       builder: (context) => _CorrectionDialog(rows: rows, handicap: handicap, ended: widget.round['status'] == 'finalized'),
     );
     if (values == null || !mounted) return;
+    // A handicap override is deliberate: show what will change before sending it.
+    if (handicap) {
+      final name = await playerNameOf(values.playerId);
+      if (!mounted) return;
+      final change = values.remove ? 'Remove the handicap override for $name.' : "Set $name's handicap for this round to ${values.number}.";
+      if (!await _ask('Change the handicap?', '$change Skins keep the handicap from the start of the round. Everyone is told.', 'Change it') || !mounted) return;
+    }
     await _do(
       () => handicap
           ? _run(context, 'setPlayingHandicap', {
