@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'follow_button.dart';
+import 'money_board_panel.dart';
 import 'players_section.dart';
 import 'rounds_section.dart';
 import 'score_section.dart';
@@ -88,7 +89,16 @@ class TournamentScreen extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            _Page(child: TournamentOverview(tournamentId: tournamentId, uid: uid, data: data, watching: true)),
+            _Page(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TournamentOverview(tournamentId: tournamentId, uid: uid, data: data, watching: true),
+                  if (data['skinsMoneyPublic'] == true)
+                    MoneyBoardPanel(tournamentId: tournamentId, uid: uid, isAdmin: false, moneyPublic: true, spectator: true),
+                ],
+              ),
+            ),
             _Page(child: TeamsSection(tournamentId: tournamentId, canEdit: false)),
             _Page(
               child: PlayersSection(
@@ -127,7 +137,15 @@ class TournamentScreen extends StatelessWidget {
             ),
             body: TabBarView(
               children: [
-                _Page(child: TournamentOverview(tournamentId: tournamentId, uid: uid, data: data)),
+                _Page(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TournamentOverview(tournamentId: tournamentId, uid: uid, data: data),
+                      MoneyBoardPanel(tournamentId: tournamentId, uid: uid, isAdmin: isAdmin, moneyPublic: data['skinsMoneyPublic'] == true),
+                    ],
+                  ),
+                ),
                 _Page(child: TeamsSection(tournamentId: tournamentId, canEdit: isAdmin)),
                 _Page(
                   child: PlayersSection(

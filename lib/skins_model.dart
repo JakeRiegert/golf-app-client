@@ -29,6 +29,21 @@ String holeLine(Map<String, dynamic> hole, String Function(String id) name) {
   }
 }
 
+/// One payment on the settle-up list: "Alex pays Sam $20" (or "You pay Sam $20").
+String transferLine(Map<String, dynamic> transfer, String Function(String id) name) {
+  final from = name('${transfer['fromId']}');
+  final to = name('${transfer['toId']}');
+  return '$from ${from == 'You' ? 'pay' : 'pays'} $to ${money(transfer['cents'] as num?)}';
+}
+
+/// Where one person stands: "Sam is owed $20", "You owe $10" or "Jo is square".
+String balanceLine(String who, num cents) {
+  final you = who == 'You';
+  if (cents > 0) return '$who ${you ? 'are' : 'is'} owed ${money(cents)}';
+  if (cents < 0) return '$who ${you ? 'owe' : 'owes'} ${money(cents.abs())}';
+  return '$who ${you ? 'are' : 'is'} square';
+}
+
 /// The review sentence shown before the organizer saves, and again on the round.
 String termsLine({required bool everyone, required bool unansweredIn, required bool net, int? entryCents}) {
   return [

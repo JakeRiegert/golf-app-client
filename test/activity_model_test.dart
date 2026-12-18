@@ -10,6 +10,7 @@ const types = [
   'round_deleted', 'round_started', 'groups_changed', 'tee_time_changed', 'round_players_changed', 'round_ended',
   'round_cancelled', 'score_corrected', 'playing_handicap_changed', 'card_incomplete', 'card_marked_incomplete',
   'late_score_added', 'own_score_corrected', 'skins_settings_changed', 'skins_entry_set', 'skins_answer_voided',
+  'skins_payment_received', 'skins_payment_undone', 'skins_money_visibility_changed',
 ];
 
 String name(String id) => const {'jake': 'Jake', 'sam': 'Sam', 'alex': 'Alex'}[id] ?? id;
@@ -26,6 +27,12 @@ void main() {
       expect(line, isNot('Something changed in the tournament.'), reason: type);
       expect(line.endsWith('.'), isTrue, reason: type);
     }
+  });
+
+  test('a skins payment reads as who paid whom, and who marked it', () {
+    expect(describeEvent(event('skins_payment_received', actor: 'sam', target: 'alex', data: {'fromId': 'alex', 'toId': 'sam', 'cents': 2050}), name), r'Alex paid Sam $20.5, marked received by Sam.');
+    expect(describeEvent(event('skins_payment_undone', actor: 'sam', target: 'alex', data: {'fromId': 'alex', 'toId': 'sam', 'cents': 2000}), name), r'Sam took back the $20 payment from Alex to Sam. It is owed again.');
+    expect(describeEvent(event('skins_money_visibility_changed', data: {'visible': true}), name), 'Jake turned the skins money board on for spectators.');
   });
 
   test('a score correction says who, which hole, old and new, and why', () {

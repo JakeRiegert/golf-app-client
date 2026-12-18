@@ -193,6 +193,14 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
       return '$actor put $target ${e.data['in'] == true ? 'in' : 'out of'} skins for $round.';
     case 'skins_answer_voided':
       return 'An earlier score arrived late, so ${whose(e.targetPlayerId)} later skins answer for $round no longer counts: ${e.data['in'] == true ? 'in' : 'out'}.';
+    case 'skins_payment_received':
+      final cents = (e.data['cents'] as num?) ?? 0;
+      return '${who('${e.data['fromId']}')} paid ${whom('${e.data['toId']}')} \$${_number(cents / 100)}, marked received by $actor.';
+    case 'skins_payment_undone':
+      final cents = (e.data['cents'] as num?) ?? 0;
+      return '$actor took back the \$${_number(cents / 100)} payment from ${whom('${e.data['fromId']}')} to ${whom('${e.data['toId']}')}. It is owed again.';
+    case 'skins_money_visibility_changed':
+      return '$actor turned the skins money board ${e.data['visible'] == true ? 'on' : 'off'} for spectators.';
     case 'score_corrected':
     case 'own_score_corrected':
       final entry = e.changes.entries.isEmpty ? null : e.changes.entries.first.value;

@@ -14,7 +14,7 @@ const _lockWarning = 'Skins entries lock when the round starts. You cannot opt i
 
 final _functions = FirebaseFunctions.instanceFor(region: 'us-central1');
 
-Future<bool> _send(BuildContext context, String name, Map<String, Object?> data, {String? done}) async {
+Future<bool> sendCall(BuildContext context, String name, Map<String, Object?> data, {String? done}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final errorColor = Theme.of(context).colorScheme.error;
   try {
@@ -278,7 +278,7 @@ class _SkinsPanelState extends State<SkinsPanel> {
   }
 
   Future<void> _answer(bool value, {String? playerId}) => _do(
-        () => _send(context, 'setSkinsEntry', {..._ids, 'in': value, 'playerId': ?playerId}, done: value ? 'In.' : 'Out.'),
+        () => sendCall(context, 'setSkinsEntry', {..._ids, 'in': value, 'playerId': ?playerId}, done: value ? 'In.' : 'Out.'),
       );
 
   Future<void> _setUp(int? entryCents) async {
@@ -287,7 +287,7 @@ class _SkinsPanelState extends State<SkinsPanel> {
       builder: (_) => _SetupDialog(current: _skins, entryCents: entryCents, roundNet: (widget.round['scoring'] as Map?)?['handicapMode'] != 'gross'),
     );
     if (values == null || !mounted) return;
-    await _do(() => _send(context, 'setRoundSkins', {..._ids, ...values}, done: 'Skins saved.'));
+    await _do(() => sendCall(context, 'setRoundSkins', {..._ids, ...values}, done: 'Skins saved.'));
   }
 
   Future<void> _start({required List<String> unanswered, required Map<String, num?> handicaps}) async {
@@ -296,7 +296,7 @@ class _SkinsPanelState extends State<SkinsPanel> {
       builder: (_) => _StartDialog(unanswered: unanswered, handicaps: handicaps, name: _name, defaultIn: _skins['unanswered'] == 'in'),
     );
     if (answers == null || !mounted) return;
-    await _do(() => _send(context, 'startRound', {..._ids, if (answers.isNotEmpty) 'skinsAnswers': answers}, done: 'Round started. Skins are locked.'));
+    await _do(() => sendCall(context, 'startRound', {..._ids, if (answers.isNotEmpty) 'skinsAnswers': answers}, done: 'Round started. Skins are locked.'));
   }
 }
 

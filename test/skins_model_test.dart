@@ -28,6 +28,16 @@ void main() {
     expect(termsLine(everyone: true, unansweredIn: false, net: false), 'gross · ties wash · everyone is in · locks when play starts');
   });
 
+  test('the settle-up list reads as who pays whom and where each person stands', () {
+    expect(transferLine({'fromId': 'a', 'toId': 's', 'cents': 2000}, name), r'Alex pays Sam $20');
+    expect(transferLine({'fromId': 'me', 'toId': 's', 'cents': 550}, (id) => id == 'me' ? 'You' : name(id)), r'You pay Sam $5.50');
+    expect(balanceLine('Sam', 2000), r'Sam is owed $20');
+    expect(balanceLine('You', -1000), r'You owe $10');
+    expect(balanceLine('Alex', -1000), r'Alex owes $10');
+    expect(balanceLine('You', 0), 'You are square');
+    expect(balanceLine('Jo', 0), 'Jo is square');
+  });
+
   test('an entry amount must be a real one with at most two decimals', () {
     expect(parseEntry('10'), 10);
     expect(parseEntry(r' $2.50 '), 2.5);
