@@ -31,6 +31,7 @@ void main() {
   test('the settle-up list reads as who pays whom and where each person stands', () {
     expect(transferLine({'fromId': 'a', 'toId': 's', 'cents': 2000}, name), r'Alex pays Sam $20');
     expect(transferLine({'fromId': 'me', 'toId': 's', 'cents': 550}, (id) => id == 'me' ? 'You' : name(id)), r'You pay Sam $5.50');
+    expect(transferLine({'fromId': 's', 'toId': 'me', 'cents': 1000}, (id) => id == 'me' ? 'You' : name(id)), r'Sam pays you $10');
     expect(balanceLine('Sam', 2000), r'Sam is owed $20');
     expect(balanceLine('You', -1000), r'You owe $10');
     expect(balanceLine('Alex', -1000), r'Alex owes $10');

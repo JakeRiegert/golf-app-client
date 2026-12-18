@@ -2,6 +2,8 @@
 // unit tested. The server writes one event per meaningful change; this turns an event into a line a player can read.
 // Names are never stored in events, only ids, so the caller supplies a name lookup.
 
+import 'skins_model.dart';
+
 const List<String> feedCategories = ['essentials', 'changes', 'roster', 'scoring', 'moments'];
 
 class FeedEvent {
@@ -188,17 +190,17 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
       if (e.data['enabled'] != true) return '$actor turned skins off for $round.';
       final entry = e.data['entry'];
       final cleared = (e.data['answersCleared'] as num?)?.toInt() ?? 0;
-      return '$actor set skins for $round${entry is num ? ': \$${_number(entry)} entry' : ''}.${cleared > 0 ? ' The terms changed, so answer in or out again.' : ''}';
+      return '$actor set skins for $round${entry is num ? ': ${money((entry * 100).round())} entry' : ''}.${cleared > 0 ? ' The terms changed, so answer in or out again.' : ''}';
     case 'skins_entry_set':
       return '$actor put $target ${e.data['in'] == true ? 'in' : 'out of'} skins for $round.';
     case 'skins_answer_voided':
       return 'An earlier score arrived late, so ${whose(e.targetPlayerId)} later skins answer for $round no longer counts: ${e.data['in'] == true ? 'in' : 'out'}.';
     case 'skins_payment_received':
       final cents = (e.data['cents'] as num?) ?? 0;
-      return '${who('${e.data['fromId']}')} paid ${whom('${e.data['toId']}')} \$${_number(cents / 100)}, marked received by $actor.';
+      return '${who('${e.data['fromId']}')} paid ${whom('${e.data['toId']}')} ${money(cents)}, marked received by ${whom(e.actorId)}.';
     case 'skins_payment_undone':
       final cents = (e.data['cents'] as num?) ?? 0;
-      return '$actor took back the \$${_number(cents / 100)} payment from ${whom('${e.data['fromId']}')} to ${whom('${e.data['toId']}')}. It is owed again.';
+      return '$actor took back the ${money(cents)} payment from ${whom('${e.data['fromId']}')} to ${whom('${e.data['toId']}')}. It is owed again.';
     case 'skins_money_visibility_changed':
       return '$actor turned the skins money board ${e.data['visible'] == true ? 'on' : 'off'} for spectators.';
     case 'score_corrected':

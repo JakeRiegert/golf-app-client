@@ -30,7 +30,11 @@ void main() {
   });
 
   test('a skins payment reads as who paid whom, and who marked it', () {
-    expect(describeEvent(event('skins_payment_received', actor: 'sam', target: 'alex', data: {'fromId': 'alex', 'toId': 'sam', 'cents': 2050}), name), r'Alex paid Sam $20.5, marked received by Sam.');
+    expect(describeEvent(event('skins_payment_received', actor: 'sam', target: 'alex', data: {'fromId': 'alex', 'toId': 'sam', 'cents': 2050}), name), r'Alex paid Sam $20.50, marked received by Sam.');
+    // Seen by the person paid, with the organizer having marked it: "you" in the middle of a sentence, never "You".
+    expect(describeEvent(event('skins_payment_received', actor: 'jake', target: 'alex', data: {'fromId': 'sam', 'toId': 'alex', 'cents': 250}), name, me: 'alex'), r'Sam paid you $2.50, marked received by Jake.');
+    expect(describeEvent(event('skins_payment_received', actor: 'alex', target: 'sam', data: {'fromId': 'sam', 'toId': 'alex', 'cents': 250}), name, me: 'alex'), r'Sam paid you $2.50, marked received by you.');
+    expect(describeEvent(event('skins_settings_changed', data: {'enabled': true, 'entry': 5.5, 'number': 1}), name), contains(r'$5.50 entry'));
     expect(describeEvent(event('skins_payment_undone', actor: 'sam', target: 'alex', data: {'fromId': 'alex', 'toId': 'sam', 'cents': 2000}), name), r'Sam took back the $20 payment from Alex to Sam. It is owed again.');
     expect(describeEvent(event('skins_money_visibility_changed', data: {'visible': true}), name), 'Jake turned the skins money board on for spectators.');
   });

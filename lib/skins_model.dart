@@ -33,7 +33,7 @@ String holeLine(Map<String, dynamic> hole, String Function(String id) name) {
 String transferLine(Map<String, dynamic> transfer, String Function(String id) name) {
   final from = name('${transfer['fromId']}');
   final to = name('${transfer['toId']}');
-  return '$from ${from == 'You' ? 'pay' : 'pays'} $to ${money(transfer['cents'] as num?)}';
+  return '$from ${from == 'You' ? 'pay' : 'pays'} ${to == 'You' ? 'you' : to} ${money(transfer['cents'] as num?)}';
 }
 
 /// Where one person stands: "Sam is owed $20", "You owe $10" or "Jo is square".
