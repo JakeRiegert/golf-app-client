@@ -18,12 +18,16 @@ String holeLine(Map<String, dynamic> hole, String Function(String id) name) {
   switch (hole['status']) {
     case 'won':
       final winner = name('${hole['winnerId']}');
-      return 'Hole $number: $winner ${winner == 'You' ? 'win' : 'wins'} with $score';
+      final worth = (hole['skins'] as num?)?.toInt() ?? 1;
+      final prize = worth > 1 ? '$worth skins ' : '';
+      return 'Hole $number: $winner ${winner == 'You' ? 'win' : 'wins'} $prize' 'with $score${hole['grossBreak'] == true ? ', low gross broke the tie' : ''}';
     case 'tied':
-      return 'Hole $number: tied at $score (${leaders.join(', ')}), no skin';
+      return 'Hole $number: tied at $score (${leaders.join(', ')}), ${hole['carries'] == true ? 'the skin carries to the next hole' : 'no skin'}';
     case 'none':
+      if (hole['carries'] == true) return 'Hole $number: no skin, it carries to the next hole';
       return 'Hole $number: no skin${hole['cutShort'] == true ? ' (not every group played it)' : ''}';
     default:
+      if (hole['waitingForEarlier'] == true) return 'Hole $number: waiting on an earlier hole';
       final lead = leaders.isEmpty ? '' : ', low so far $score (${leaders.join(', ')})';
       return 'Hole $number: waiting on $waiting${lead.isEmpty ? '' : lead}';
   }
@@ -45,11 +49,20 @@ String balanceLine(String who, num cents) {
 }
 
 /// The review sentence shown before the organizer saves, and again on the round.
-String termsLine({required bool everyone, required bool unansweredIn, required bool net, int? entryCents}) {
+String termsLine({
+  required bool everyone,
+  required bool unansweredIn,
+  required bool net,
+  int? entryCents,
+  bool grossBreaksTie = false,
+  bool carryOver = false,
+}) {
+  // Low gross only means something in a net game.
+  final lowGross = net && grossBreaksTie;
   return [
     if (entryCents != null) '${money(entryCents)} entry',
     net ? 'net' : 'gross',
-    'ties wash',
+    lowGross ? 'low gross breaks net ties, other ties ${carryOver ? 'carry over' : 'wash'}' : (carryOver ? 'ties carry over' : 'ties wash'),
     everyone ? 'everyone is in' : 'players choose, unanswered are ${unansweredIn ? 'IN' : 'OUT'}',
     'locks when play starts',
   ].join(' · ');

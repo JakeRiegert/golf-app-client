@@ -20,12 +20,22 @@ void main() {
     expect(holeLine({'hole': 3, 'status': 'none', 'cutShort': true}, name), 'Hole 3: no skin (not every group played it)');
     expect(holeLine({'hole': 4, 'status': 'open', 'waitingOn': 2, 'leaders': ['s'], 'score': 3}, name), 'Hole 4: waiting on 2, low so far 3 (Sam)');
     expect(holeLine({'hole': 6, 'status': 'won', 'winnerId': 'me', 'score': 3}, (_) => 'You'), 'Hole 6: You win with 3');
+    expect(holeLine({'hole': 6, 'status': 'won', 'winnerId': 'a', 'score': 4, 'skins': 3}, name), 'Hole 6: Alex wins 3 skins with 4');
+    expect(holeLine({'hole': 6, 'status': 'won', 'winnerId': 'a', 'score': 4, 'skins': 1, 'grossBreak': true}, name), 'Hole 6: Alex wins with 4, low gross broke the tie');
+    expect(holeLine({'hole': 2, 'status': 'tied', 'score': 4, 'leaders': ['a', 's'], 'carries': true}, name), 'Hole 2: tied at 4 (Alex, Sam), the skin carries to the next hole');
+    expect(holeLine({'hole': 3, 'status': 'none', 'carries': true}, name), 'Hole 3: no skin, it carries to the next hole');
+    expect(holeLine({'hole': 7, 'status': 'open', 'waitingOn': 0, 'waitingForEarlier': true, 'leaders': ['a'], 'score': 4}, name), 'Hole 7: waiting on an earlier hole');
     expect(holeLine({'hole': 5, 'status': 'open', 'waitingOn': 4, 'leaders': [], 'score': null}, name), 'Hole 5: waiting on 4');
   });
 
   test('the review line says what was chosen', () {
     expect(termsLine(everyone: false, unansweredIn: false, net: true, entryCents: 1000), r'$10 entry · net · ties wash · players choose, unanswered are OUT · locks when play starts');
     expect(termsLine(everyone: true, unansweredIn: false, net: false), 'gross · ties wash · everyone is in · locks when play starts');
+    expect(termsLine(everyone: true, unansweredIn: false, net: true, carryOver: true), 'net · ties carry over · everyone is in · locks when play starts');
+    expect(termsLine(everyone: true, unansweredIn: false, net: true, grossBreaksTie: true), 'net · low gross breaks net ties, other ties wash · everyone is in · locks when play starts');
+    expect(termsLine(everyone: true, unansweredIn: false, net: true, grossBreaksTie: true, carryOver: true), 'net · low gross breaks net ties, other ties carry over · everyone is in · locks when play starts');
+    // Low gross means nothing in a gross game.
+    expect(termsLine(everyone: true, unansweredIn: false, net: false, grossBreaksTie: true), 'gross · ties wash · everyone is in · locks when play starts');
   });
 
   test('the settle-up list reads as who pays whom and where each person stands', () {

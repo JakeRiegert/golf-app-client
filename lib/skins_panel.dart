@@ -121,6 +121,8 @@ class _SkinsPanelState extends State<SkinsPanel> {
             Text('Skins', style: theme.textTheme.titleSmall),
             Text(
               termsLine(
+                grossBreaksTie: _skins['grossBreaksTie'] == true,
+                carryOver: _skins['carryOver'] == true,
                 everyone: _skins['participation'] == 'everyone',
                 unansweredIn: _skins['unanswered'] == 'in',
                 net: _skins['scoring'] == 'net',
@@ -317,6 +319,8 @@ class _SetupDialogState extends State<_SetupDialog> {
   late bool _everyone = widget.current['participation'] == 'everyone';
   late bool _unansweredIn = _wasOn && widget.current['unanswered'] == 'in';
   late bool _net = _wasOn ? widget.current['scoring'] == 'net' : widget.roundNet;
+  late bool _grossBreaks = _wasOn && widget.current['grossBreaksTie'] == true;
+  late bool _carry = _wasOn && widget.current['carryOver'] == true;
   late bool _understood = _wasOn && !_everyone;
   late final _entry = TextEditingController(text: widget.entryCents == null ? '' : money(widget.entryCents).substring(1));
 
@@ -381,14 +385,41 @@ class _SetupDialogState extends State<_SetupDialog> {
               const SizedBox(height: 8),
               _choice('Gross', 'Net', _net, (v) => setState(() => _net = v)),
               const SizedBox(height: 8),
+              Text('Ties', style: theme.textTheme.labelLarge),
+              if (_net)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('Low gross breaks a net tie'),
+                  subtitle: const Text('If players tie on the net score, the lowest gross score among them wins the hole.'),
+                  value: _grossBreaks,
+                  onChanged: (v) => setState(() => _grossBreaks = v),
+                ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Carry over if still tied'),
+                subtitle: const Text('A hole nobody wins adds its skin to the next hole. A carry still running after the last hole is dead.'),
+                value: _carry,
+                onChanged: (v) => setState(() => _carry = v),
+              ),
+              if (!_grossBreaks && !_carry) const Text('With both off, a tied hole is washed out and nobody gets it.'),
+              const SizedBox(height: 8),
               if (_net) const Text('Anyone with no handicap plays with no strokes.'),
               if (!_net) const Text('If players use different tees, the shorter tees have an advantage in a gross game.'),
               const SizedBox(height: 8),
               Text(
-                termsLine(everyone: _everyone, unansweredIn: _unansweredIn, net: _net, entryCents: entry == null ? null : (entry * 100).round()),
+                termsLine(
+                  everyone: _everyone,
+                  unansweredIn: _unansweredIn,
+                  net: _net,
+                  grossBreaksTie: _grossBreaks,
+                  carryOver: _carry,
+                  entryCents: entry == null ? null : (entry * 100).round(),
+                ),
                 style: theme.textTheme.labelLarge,
               ),
-              if (_wasOn) const Text('Changing the entry, net or gross, or how players get in clears everyone\'s answer.'),
+              if (_wasOn) const Text('Changing the entry, net or gross, how ties are settled, or how players get in clears everyone\'s answer.'),
             ],
           ],
         ),
@@ -404,6 +435,8 @@ class _SetupDialogState extends State<_SetupDialog> {
                       'participation': _everyone ? 'everyone' : 'choose',
                       'unanswered': _unansweredIn ? 'in' : 'out',
                       'scoring': _net ? 'net' : 'gross',
+                      'grossBreaksTie': _net && _grossBreaks,
+                      'carryOver': _carry,
                       'entry': entry,
                       'acknowledged': _understood,
                     },
