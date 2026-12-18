@@ -25,7 +25,7 @@ String holeLine(Map<String, dynamic> hole, String Function(String id) name) {
       return 'Hole $number: tied at $score (${leaders.join(', ')}), ${hole['carries'] == true ? 'the skin carries to the next hole' : 'no skin'}';
     case 'none':
       if (hole['carries'] == true) return 'Hole $number: no skin, it carries to the next hole';
-      return 'Hole $number: no skin${hole['cutShort'] == true ? ' (not every group played it)' : ''}';
+      return 'Hole $number: no skin${hole['cutShort'] == true ? ' (not played by everyone, so it does not count)' : ''}';
     default:
       if (hole['waitingForEarlier'] == true) return 'Hole $number: waiting on an earlier hole';
       final lead = leaders.isEmpty ? '' : ', low so far $score (${leaders.join(', ')})';

@@ -403,7 +403,7 @@ class _SetupDialogState extends State<_SetupDialog> {
                 value: _carry,
                 onChanged: (v) => setState(() => _carry = v),
               ),
-              if (!_grossBreaks && !_carry) const Text('With both off, a tied hole is washed out and nobody gets it.'),
+              if (!_grossBreaks && !_carry) Text('With ${_net ? 'both off' : 'carry off'}, a tied hole is washed out and nobody gets it.'),
               const SizedBox(height: 8),
               if (_net) const Text('Anyone with no handicap plays with no strokes.'),
               if (!_net) const Text('If players use different tees, the shorter tees have an advantage in a gross game.'),
