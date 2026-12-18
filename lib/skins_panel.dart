@@ -42,6 +42,7 @@ class SkinsPanel extends StatefulWidget {
     required this.uid,
     required this.canEdit,
     this.spectator = false,
+    this.otherOpenRounds = 0,
   });
 
   final String tournamentId;
@@ -50,6 +51,8 @@ class SkinsPanel extends StatefulWidget {
   final String uid;
   final bool canEdit;
   final bool spectator;
+  // Other rounds that have not started and where players choose: the "same answer for every round" tick covers them.
+  final int otherOpenRounds;
 
   @override
   State<SkinsPanel> createState() => _SkinsPanelState();
@@ -68,6 +71,7 @@ class _SkinsPanelState extends State<SkinsPanel> {
   late final _groups = _round.collection('groups').snapshots();
 
   bool _busy = false;
+  bool _sameForAll = true;
   final Map<String, String> _names = {};
 
   Map<String, Object?> get _ids => {'tournamentId': widget.tournamentId, 'roundId': widget.roundId};
@@ -178,6 +182,15 @@ class _SkinsPanelState extends State<SkinsPanel> {
                         OutlinedButton(onPressed: _busy ? null : () => _answer(false), child: const Text("I'm out")),
                       ],
                     ),
+                  if (mine?['byAdmin'] != true && widget.otherOpenRounds > 0)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(sameAnswerLine(widget.otherOpenRounds), style: theme.textTheme.bodySmall),
+                      value: _sameForAll,
+                      onChanged: (v) => setState(() => _sameForAll = v == true),
+                    ),
                 ],
                 if (widget.canEdit) ...[
                   const SizedBox(height: 8),
@@ -280,13 +293,18 @@ class _SkinsPanelState extends State<SkinsPanel> {
   }
 
   Future<void> _answer(bool value, {String? playerId}) => _do(
-        () => sendCall(context, 'setSkinsEntry', {..._ids, 'in': value, 'playerId': ?playerId}, done: value ? 'In.' : 'Out.'),
+        () => sendCall(
+          context,
+          'setSkinsEntry',
+          {..._ids, 'in': value, 'playerId': ?playerId, if (playerId == null && _sameForAll && widget.otherOpenRounds > 0) 'allRounds': true},
+          done: playerId == null && _sameForAll && widget.otherOpenRounds > 0 ? (value ? 'In, for every round.' : 'Out, for every round.') : (value ? 'In.' : 'Out.'),
+        ),
       );
 
   Future<void> _setUp(int? entryCents) async {
     final values = await showDialog<Map<String, Object?>>(
       context: context,
-      builder: (_) => _SetupDialog(current: _skins, entryCents: entryCents, roundNet: (widget.round['scoring'] as Map?)?['handicapMode'] != 'gross'),
+      builder: (_) => SkinsSetupDialog(current: _skins, entryCents: entryCents, roundNet: (widget.round['scoring'] as Map?)?['handicapMode'] != 'gross'),
     );
     if (values == null || !mounted) return;
     await _do(() => sendCall(context, 'setRoundSkins', {..._ids, ...values}, done: 'Skins saved.'));
@@ -302,20 +320,25 @@ class _SkinsPanelState extends State<SkinsPanel> {
   }
 }
 
-class _SetupDialog extends StatefulWidget {
-  const _SetupDialog({required this.current, required this.entryCents, required this.roundNet});
+class SkinsSetupDialog extends StatefulWidget {
+  const SkinsSetupDialog({super.key, required this.current, required this.entryCents, required this.roundNet, this.forEvent = false, this.eventMode = 'same'});
 
   final Map<String, dynamic> current;
   final int? entryCents;
   final bool roundNet;
+  // True when this sets skins for the whole event ("same setup every round?") instead of one round.
+  final bool forEvent;
+  final String eventMode;
 
   @override
-  State<_SetupDialog> createState() => _SetupDialogState();
+  State<SkinsSetupDialog> createState() => SkinsSetupDialogState();
 }
 
-class _SetupDialogState extends State<_SetupDialog> {
+class SkinsSetupDialogState extends State<SkinsSetupDialog> {
   late final bool _wasOn = widget.current['enabled'] == true;
-  late bool _on = true;
+  late String _mode = widget.eventMode;
+  late bool _onRound = true;
+  bool get _on => widget.forEvent ? _mode == 'same' : _onRound;
   late bool _everyone = widget.current['participation'] == 'everyone';
   late bool _unansweredIn = _wasOn && widget.current['unanswered'] == 'in';
   late bool _net = _wasOn ? widget.current['scoring'] == 'net' : widget.roundNet;
@@ -343,7 +366,7 @@ class _SetupDialogState extends State<_SetupDialog> {
     final entry = parseEntry(_entry.text);
     final ready = !_on || (entry != null && (_everyone || _understood));
     return AlertDialog(
-      title: const Text('Skins for this round'),
+      title: Text(widget.forEvent ? 'Skins for the whole event' : 'Skins for this round'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -353,12 +376,33 @@ class _SetupDialogState extends State<_SetupDialog> {
               'Skins are played round by round. Each round has its own pot, made of that round\'s entries, split among the skins won that round. '
               'If you sit a round out, you do not pay for it. All the money is settled once, at the end of the event.',
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Skins on'),
-              value: _on,
-              onChanged: (v) => setState(() => _on = v),
-            ),
+            if (widget.forEvent) ...[
+              const SizedBox(height: 8),
+              Text('Want to set up skins? Same setup every round?', style: theme.textTheme.labelLarge),
+              RadioGroup<String>(
+                groupValue: _mode,
+                onChanged: (v) => setState(() => _mode = v ?? _mode),
+                child: const Column(
+                  children: [
+                    RadioListTile<String>(contentPadding: EdgeInsets.zero, dense: true, value: 'same', title: Text('Yes, the same setup every round')),
+                    RadioListTile<String>(contentPadding: EdgeInsets.zero, dense: true, value: 'each', title: Text('Yes, but I will set up each round myself')),
+                    RadioListTile<String>(contentPadding: EdgeInsets.zero, dense: true, value: 'none', title: Text('No skins')),
+                  ],
+                ),
+              ),
+              if (_mode == 'same')
+                const Text(
+                  'It applies to every round that has not started, and to rounds you add later. The entry is still paid per round. '
+                  'It replaces any skins setup already on those rounds, and clears players\' answers if the terms change.',
+                ),
+              if (_mode != 'same') const Text('This changes no round that is already set up. Use "Change skins" on a round for that.'),
+            ] else
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Skins on'),
+                value: _onRound,
+                onChanged: (v) => setState(() => _onRound = v),
+              ),
             if (_on) ...[
               Text('How players get in', style: theme.textTheme.labelLarge),
               _choice('Players choose', 'Everyone is in', _everyone, (v) => setState(() => _everyone = v)),
@@ -430,7 +474,7 @@ class _SetupDialogState extends State<_SetupDialog> {
           onPressed: !ready
               ? null
               : () => popDialog(context, <String, Object?>{
-                    'enabled': _on,
+                    if (widget.forEvent) 'mode': _mode else 'enabled': _on,
                     if (_on) ...{
                       'participation': _everyone ? 'everyone' : 'choose',
                       'unanswered': _unansweredIn ? 'in' : 'out',

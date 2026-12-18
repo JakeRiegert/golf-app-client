@@ -191,6 +191,13 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
       final entry = e.data['entry'];
       final cleared = (e.data['answersCleared'] as num?)?.toInt() ?? 0;
       return '$actor set skins for $round${entry is num ? ': ${money((entry * 100).round())} entry' : ''}.${cleared > 0 ? ' The terms changed, so answer in or out again.' : ''}';
+    case 'skins_plan_changed':
+      if (e.data['mode'] != 'same') return '$actor set skins for the event: ${e.data['mode'] == 'each' ? 'set up round by round' : 'no skins'}.';
+      final planEntry = e.data['entry'];
+      final planned = (e.data['rounds'] as num?)?.toInt() ?? 0;
+      return '$actor set the same skins for every round${planEntry is num ? ': ${money((planEntry * 100).round())} entry' : ''}. '
+          '${planned == 0 ? 'Rounds added later take it.' : '$planned ${planned == 1 ? 'round that has' : 'rounds that have'} not started took it, and so will rounds added later.'}'
+          '${((e.data['answersCleared'] as num?)?.toInt() ?? 0) > 0 ? ' The terms changed, so answer in or out again.' : ''}';
     case 'skins_entry_set':
       return '$actor put $target ${e.data['in'] == true ? 'in' : 'out of'} skins for $round.';
     case 'skins_answer_voided':

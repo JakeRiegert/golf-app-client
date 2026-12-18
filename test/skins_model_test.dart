@@ -56,4 +56,42 @@ void main() {
       expect(parseEntry(bad), isNull, reason: bad);
     }
   });
+
+  group('the evening-before notice and the plan', () {
+    test('starts at 6pm the day before the round', () {
+      expect(skinsNoticeFrom('2026-11-14'), DateTime(2026, 11, 13, 18));
+      expect(skinsNoticeFrom('2026-11-01'), DateTime(2026, 10, 31, 18));
+      expect(skinsNoticeFrom('2026-01-01'), DateTime(2025, 12, 31, 18));
+      expect(skinsNoticeFrom(null), isNull);
+      expect(skinsNoticeFrom('soon'), isNull);
+    });
+
+    test('is due from then on, and not before', () {
+      expect(skinsNoticeDue('2026-11-14', DateTime(2026, 11, 13, 17, 59)), isFalse);
+      expect(skinsNoticeDue('2026-11-14', DateTime(2026, 11, 13, 18)), isTrue);
+      expect(skinsNoticeDue('2026-11-14', DateTime(2026, 11, 14, 7)), isTrue);
+      expect(skinsNoticeDue('2026-11-14', DateTime(2026, 11, 20)), isTrue);
+      expect(skinsNoticeDue(null, DateTime(2026, 11, 14)), isFalse);
+    });
+
+    test('says what the organizer chose for the event', () {
+      expect(eventPlanLine(null), 'Not set up yet.');
+      expect(eventPlanLine('none'), 'No skins.');
+      expect(eventPlanLine('each'), 'Skins are set up round by round.');
+      expect(eventPlanLine('same', terms: r'$10 entry · gross'), r'Same skins setup every round: $10 entry · gross');
+    });
+
+    test('counts the rounds a shared answer would reach', () {
+      Map<String, dynamic> round(String status, {bool on = true, String participation = 'choose'}) =>
+          {'status': status, 'skins': {'enabled': on, 'participation': participation}};
+      expect(openChooseRounds([round('scheduled'), round('scheduled'), round('live'), round('scheduled', on: false), round('scheduled', participation: 'everyone')]), 2);
+      expect(openChooseRounds([]), 0);
+      expect(openChooseRounds([{'status': 'scheduled'}]), 0);
+    });
+
+    test('words the tick for one round and for several', () {
+      expect(sameAnswerLine(1), contains('the other 1 round that has not started'));
+      expect(sameAnswerLine(3), contains('the other 3 rounds that have not started'));
+    });
+  });
 }

@@ -75,3 +75,39 @@ double? parseEntry(String text) {
   final value = double.parse(clean);
   return value >= 0.01 && value <= 10000 ? value : null;
 }
+
+/// The evening before a round (6pm the day before, on this device) the "in or out?" notice starts to show.
+DateTime? skinsNoticeFrom(String? date) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(date ?? '');
+  if (m == null) return null;
+  return DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!) - 1, 18);
+}
+
+bool skinsNoticeDue(String? date, DateTime now) {
+  final from = skinsNoticeFrom(date);
+  return from != null && !now.isBefore(from);
+}
+
+/// What the organizer chose at setup for the whole event, in one line.
+String eventPlanLine(String? mode, {String? terms}) {
+  switch (mode) {
+    case 'same':
+      return 'Same skins setup every round: ${terms ?? ''}'.trim();
+    case 'each':
+      return 'Skins are set up round by round.';
+    case 'none':
+      return 'No skins.';
+    default:
+      return 'Not set up yet.';
+  }
+}
+
+/// The tick under the in/out buttons: how many other rounds the same answer would also cover.
+String sameAnswerLine(int others) =>
+    'Same answer for every round (also answers the other $others ${others == 1 ? 'round' : 'rounds'} that ${others == 1 ? 'has' : 'have'} not started). You can still change any round on its own.';
+
+/// How many of these rounds have not started and are skins where players choose (the rounds a shared answer reaches).
+int openChooseRounds(Iterable<Map<String, dynamic>> rounds) => rounds.where((r) {
+      final skins = r['skins'];
+      return r['status'] == 'scheduled' && skins is Map && skins['enabled'] == true && skins['participation'] == 'choose';
+    }).length;

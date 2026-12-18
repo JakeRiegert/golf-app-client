@@ -10,6 +10,7 @@ import 'course_page.dart';
 import 'date_field.dart';
 import 'dialog_utils.dart';
 import 'round_planning.dart';
+import 'skins_model.dart' show openChooseRounds;
 import 'skins_panel.dart';
 
 // The Rounds page of a tournament (debug harness): a live list of its rounds, each with its groups,
@@ -210,6 +211,7 @@ class _RoundsSectionState extends State<RoundsSection> {
                     data: docs[i].data(),
                     uid: widget.uid,
                     canEdit: widget.canEdit,
+                    otherOpenRounds: openChooseRounds(docs.where((d) => d.id != docs[i].id).map((d) => d.data())),
                   ),
               ],
             );
@@ -229,6 +231,7 @@ class _RoundCard extends StatefulWidget {
     required this.data,
     required this.uid,
     required this.canEdit,
+    this.otherOpenRounds = 0,
   });
 
   // 1-based place in play order, shown as 'Round N' when the round has no name.
@@ -238,6 +241,7 @@ class _RoundCard extends StatefulWidget {
   final Map<String, dynamic> data;
   final String uid;
   final bool canEdit;
+  final int otherOpenRounds;
 
   @override
   State<_RoundCard> createState() => _RoundCardState();
@@ -511,6 +515,7 @@ class _RoundCardState extends State<_RoundCard> {
               round: widget.data,
               uid: widget.uid,
               canEdit: widget.canEdit,
+              otherOpenRounds: widget.otherOpenRounds,
             ),
             if ((widget.data['skins'] as Map?)?['enabled'] == true || (widget.canEdit && status == 'scheduled')) const Divider(height: 24),
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(

@@ -10,7 +10,7 @@ const types = [
   'round_deleted', 'round_started', 'groups_changed', 'tee_time_changed', 'round_players_changed', 'round_ended',
   'round_cancelled', 'score_corrected', 'playing_handicap_changed', 'card_incomplete', 'card_marked_incomplete',
   'late_score_added', 'own_score_corrected', 'skins_settings_changed', 'skins_entry_set', 'skins_answer_voided',
-  'skins_payment_received', 'skins_payment_undone', 'skins_money_visibility_changed',
+  'skins_payment_received', 'skins_payment_undone', 'skins_money_visibility_changed', 'skins_plan_changed',
 ];
 
 String name(String id) => const {'jake': 'Jake', 'sam': 'Sam', 'alex': 'Alex'}[id] ?? id;
@@ -35,6 +35,13 @@ void main() {
     expect(describeEvent(event('skins_payment_received', actor: 'jake', target: 'alex', data: {'fromId': 'sam', 'toId': 'alex', 'cents': 250}), name, me: 'alex'), r'Sam paid you $2.50, marked received by Jake.');
     expect(describeEvent(event('skins_payment_received', actor: 'alex', target: 'sam', data: {'fromId': 'sam', 'toId': 'alex', 'cents': 250}), name, me: 'alex'), r'Sam paid you $2.50, marked received by you.');
     expect(describeEvent(event('skins_settings_changed', data: {'enabled': true, 'entry': 5.5, 'number': 1}), name), contains(r'$5.50 entry'));
+    expect(
+      describeEvent(event('skins_plan_changed', data: {'mode': 'same', 'entry': 10, 'rounds': 2, 'answersCleared': 3}), name),
+      r'Jake set the same skins for every round: $10 entry. 2 rounds that have not started took it, and so will rounds added later. The terms changed, so answer in or out again.',
+    );
+    expect(describeEvent(event('skins_plan_changed', data: {'mode': 'same', 'entry': 5.5, 'rounds': 1, 'answersCleared': 0}), name), contains('1 round that has not started took it'));
+    expect(describeEvent(event('skins_plan_changed', data: {'mode': 'each'}), name), 'Jake set skins for the event: set up round by round.');
+    expect(describeEvent(event('skins_plan_changed', data: {'mode': 'none'}), name), 'Jake set skins for the event: no skins.');
     expect(describeEvent(event('skins_payment_undone', actor: 'sam', target: 'alex', data: {'fromId': 'alex', 'toId': 'sam', 'cents': 2000}), name), r'Sam took back the $20 payment from Alex to Sam. It is owed again.');
     expect(describeEvent(event('skins_money_visibility_changed', data: {'visible': true}), name), 'Jake turned the skins money board on for spectators.');
   });

@@ -7,6 +7,7 @@ import 'players_section.dart';
 import 'rounds_section.dart';
 import 'score_section.dart';
 import 'share_helper.dart';
+import 'skins_plan_panel.dart';
 import 'spectator_rounds.dart';
 import 'teams_section.dart';
 import 'tournament_overview.dart';
@@ -141,7 +142,9 @@ class TournamentScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      SkinsNotices(tournamentId: tournamentId, uid: uid),
                       TournamentOverview(tournamentId: tournamentId, uid: uid, data: data),
+                      if (isAdmin) SkinsPlanCard(tournamentId: tournamentId, data: data),
                       MoneyBoardPanel(tournamentId: tournamentId, uid: uid, isAdmin: isAdmin, moneyPublic: data['skinsMoneyPublic'] == true),
                     ],
                   ),
