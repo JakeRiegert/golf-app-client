@@ -89,6 +89,23 @@ void main() {
       expect(openChooseRounds([{'status': 'scheduled'}]), 0);
     });
 
+    test("words a playing group's own game, which always has players choose", () {
+      expect(groupTermsLine(net: false, entryCents: 500), r"$5 entry · gross · ties wash · players choose, unanswered are OUT · locks when your group's first score is entered");
+      expect(groupTermsLine(net: true, entryCents: 1000, grossBreaksTie: true, carryOver: true),
+          r"$10 entry · net · low gross breaks net ties, other ties carry over · players choose, unanswered are OUT · locks when your group's first score is entered");
+      // Low gross means nothing in a gross game.
+      expect(groupTermsLine(net: false, grossBreaksTie: true, carryOver: true), contains('gross · ties carry over'));
+    });
+
+    test("shows a round's pot and the pots of its groups' own games on the money board", () {
+      expect(roundMoneyLine({'number': 1, 'potCents': 4000, 'status': 'live'}), r'Round 1: pot $40 · live');
+      expect(roundMoneyLine({'number': 2, 'potCents': 0, 'status': 'cancelled'}), r'Round 2: pot $0 · cancelled, entries returned');
+      expect(roundMoneyLine({'number': 1, 'entryCents': 1000, 'potCents': 4000, 'groupPotCents': 1000, 'groupGames': 1, 'status': 'live'}),
+          r'Round 1: pot $40, group game $10 · live');
+      expect(roundMoneyLine({'number': 3, 'entryCents': 0, 'potCents': 0, 'groupPotCents': 1500, 'groupGames': 2, 'status': 'finalized'}),
+          r'Round 3: group games $15 · finalized');
+    });
+
     test('words the tick for one round and for several', () {
       expect(sameAnswerLine(1), contains('the other 1 round that has not started'));
       expect(sameAnswerLine(3), contains('the other 3 rounds that have not started'));

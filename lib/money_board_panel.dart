@@ -100,7 +100,7 @@ class _MoneyBoardPanelState extends State<MoneyBoardPanel> {
                 const SizedBox(height: 8),
                 for (final r in rounds)
                   Text(
-                    'Round ${r['number'] ?? ''}: pot ${money(r['potCents'] as num?)} · ${r['status']}${r['status'] == 'cancelled' ? ', entries returned' : ''}',
+                    roundMoneyLine(Map<String, dynamic>.from(r as Map)),
                     style: theme.textTheme.bodySmall,
                   ),
                 const SizedBox(height: 8),

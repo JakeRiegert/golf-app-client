@@ -199,7 +199,7 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
           '${planned == 0 ? 'Rounds added later take it.' : '$planned ${planned == 1 ? 'round that has' : 'rounds that have'} not started took it, and so will rounds added later.'}'
           '${((e.data['answersCleared'] as num?)?.toInt() ?? 0) > 0 ? ' The terms changed, so answer in or out again.' : ''}';
     case 'skins_entry_set':
-      return '$actor put $target ${e.data['in'] == true ? 'in' : 'out of'} skins for $round.';
+      return '$actor put $target ${e.data['in'] == true ? 'in' : 'out of'} ${e.data['groupId'] == null ? 'skins' : "their group's skins"} for $round.';
     case 'skins_answer_voided':
       return 'An earlier score arrived late, so ${whose(e.targetPlayerId)} later skins answer for $round no longer counts: ${e.data['in'] == true ? 'in' : 'out'}.';
     case 'skins_payment_received':
@@ -217,7 +217,7 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
       final to = entry is Map ? entry['to'] : null;
       final hole = e.data['hole'];
       final pickup = e.data['kind'] == 'pickup' ? ' (pickup)' : '';
-      final moved = _skinsMoved(e.data['skins'], whom);
+      final moved = _skinsMoved(e.data['skins'], whom) + _skinsMoved(e.data['groupSkins'], whom, label: 'Group skins');
       if (e.type == 'own_score_corrected') {
         final theirs = e.actorId == me ? 'YOUR OWN' : 'their OWN';
         return '$actor changed $theirs score on hole $hole in $round${from == null ? '' : ' from ${_number(from)}'} to ${_number(to)}$pickup.$because$moved';
@@ -249,7 +249,7 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
 }
 
 // What a correction did to skins and money, when it did anything.
-String _skinsMoved(Object? skins, String Function(String? id) whom) {
+String _skinsMoved(Object? skins, String Function(String? id) whom, {String label = 'Skins'}) {
   if (skins is! Map) return '';
   final parts = <String>[
     for (final h in (skins['holes'] as List?) ?? const [])
@@ -257,7 +257,7 @@ String _skinsMoved(Object? skins, String Function(String? id) whom) {
     for (final e in ((skins['money'] as Map?) ?? const {}).entries)
       '${whom('${e.key}')} ${(e.value as num) > 0 ? '+' : '-'}\$${_number((e.value as num).abs() / 100)}',
   ];
-  return parts.isEmpty ? '' : ' Skins moved: ${parts.join(', ')}.';
+  return parts.isEmpty ? '' : ' $label moved: ${parts.join(', ')}.';
 }
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

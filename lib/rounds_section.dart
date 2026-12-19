@@ -8,6 +8,7 @@ import 'checkin_panel.dart';
 import 'course_model.dart';
 import 'course_page.dart';
 import 'date_field.dart';
+import 'group_skins_panel.dart';
 import 'dialog_utils.dart';
 import 'round_planning.dart';
 import 'skins_model.dart' show openChooseRounds;
@@ -211,7 +212,11 @@ class _RoundsSectionState extends State<RoundsSection> {
                     data: docs[i].data(),
                     uid: widget.uid,
                     canEdit: widget.canEdit,
-                    otherOpenRounds: openChooseRounds(docs.where((d) => d.id != docs[i].id).map((d) => d.data())),
+                    otherOpenRounds: openChooseRounds(
+                      docs
+                          .where((d) => d.id != docs[i].id)
+                          .map((d) => d.data()),
+                    ),
                   ),
               ],
             );
@@ -499,7 +504,9 @@ class _RoundCardState extends State<_RoundCard> {
               ),
             const Divider(height: 24),
             // Players can check in while the round is scheduled or live; an organizer can still fill it in afterwards.
-            if (status == 'scheduled' || status == 'live' || (widget.canEdit && status != 'cancelled')) ...[
+            if (status == 'scheduled' ||
+                status == 'live' ||
+                (widget.canEdit && status != 'cancelled')) ...[
               CheckInPanel(
                 tournamentId: widget.tournamentId,
                 roundId: widget.roundId,
@@ -517,7 +524,9 @@ class _RoundCardState extends State<_RoundCard> {
               canEdit: widget.canEdit,
               otherOpenRounds: widget.otherOpenRounds,
             ),
-            if ((widget.data['skins'] as Map?)?['enabled'] == true || (widget.canEdit && status == 'scheduled')) const Divider(height: 24),
+            if ((widget.data['skins'] as Map?)?['enabled'] == true ||
+                (widget.canEdit && status == 'scheduled'))
+              const Divider(height: 24),
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: _round.collection('groups').orderBy('order').snapshots(),
               builder: (context, snapshot) {
@@ -599,6 +608,11 @@ class _RoundCardState extends State<_RoundCard> {
                         order: (groups[i].data()['order'] as num).toInt(),
                         data: groups[i].data(),
                         uid: widget.uid,
+                        tournamentId: widget.tournamentId,
+                        roundId: widget.roundId,
+                        groupId: groups[i].id,
+                        round: widget.data,
+                        canEdit: widget.canEdit,
                         onEdit: widget.canEdit && !_busy
                             ? () => _editGroup(groups, i)
                             : null,
@@ -620,12 +634,22 @@ class _GroupTile extends StatelessWidget {
     required this.data,
     required this.uid,
     required this.onEdit,
+    required this.tournamentId,
+    required this.roundId,
+    required this.groupId,
+    required this.round,
+    required this.canEdit,
   });
 
   final int order;
   final Map<String, dynamic> data;
   final String uid;
   final VoidCallback? onEdit;
+  final String tournamentId;
+  final String roundId;
+  final String groupId;
+  final Map<String, dynamic> round;
+  final bool canEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -644,48 +668,66 @@ class _GroupTile extends StatelessWidget {
             : theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: ListTile(
-        dense: true,
-        title: Text(
-          'Group $order${mine ? ' (your group)' : ''}',
-          style: theme.textTheme.titleSmall,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              [
-                tee == null
-                    ? 'No tee time'
-                    : 'Tee time $tee (this phone\'s time)',
-                'starts on hole ${data['teeHole']}',
-              ].join(' · '),
+      child: Column(
+        children: [
+          ListTile(
+            dense: true,
+            title: Text(
+              'Group $order${mine ? ' (your group)' : ''}',
+              style: theme.textTheme.titleSmall,
             ),
-            FutureBuilder<List<String>>(
-              future: Future.wait([
-                for (final id in playerIds) playerNameOf(id),
-              ]),
-              builder: (context, snapshot) {
-                final names = snapshot.data;
-                if (names == null) return const Text('...');
-                return Text(
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                   [
-                    for (var i = 0; i < names.length; i++)
-                      playerIds[i] == uid ? '${names[i]} (you)' : names[i],
-                  ].join(', '),
-                );
-              },
+                    tee == null
+                        ? 'No tee time'
+                        : 'Tee time $tee (this phone\'s time)',
+                    'starts on hole ${data['teeHole']}',
+                  ].join(' · '),
+                ),
+                FutureBuilder<List<String>>(
+                  future: Future.wait([
+                    for (final id in playerIds) playerNameOf(id),
+                  ]),
+                  builder: (context, snapshot) {
+                    final names = snapshot.data;
+                    if (names == null) return const Text('...');
+                    return Text(
+                      [
+                        for (var i = 0; i < names.length; i++)
+                          playerIds[i] == uid ? '${names[i]} (you)' : names[i],
+                      ].join(', '),
+                    );
+                  },
+                ),
+              ],
             ),
-          ],
-        ),
-        isThreeLine: true,
-        trailing: onEdit == null
-            ? null
-            : IconButton(
-                tooltip: 'Edit tee time and start hole',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: onEdit,
+            isThreeLine: true,
+            trailing: onEdit == null
+                ? null
+                : IconButton(
+                    tooltip: 'Edit tee time and start hole',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: onEdit,
+                  ),
+          ),
+          // A group's own skins game: the people in the group, and the organizers, see and answer it.
+          if ((mine || canEdit) && round['status'] != 'cancelled')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: GroupSkinsPanel(
+                tournamentId: tournamentId,
+                roundId: roundId,
+                groupId: groupId,
+                round: round,
+                playerIds: playerIds,
+                uid: uid,
+                canEdit: canEdit,
               ),
+            ),
+        ],
       ),
     );
   }
@@ -724,7 +766,8 @@ class _RoundValues {
       'firstHole': holes.firstHole,
       'maxGroupSize': maxGroupSize,
       if (courseChanged) 'course': course,
-      if (courseChanged && course != null && courseSourceRef != null) 'courseSourceRef': courseSourceRef,
+      if (courseChanged && course != null && courseSourceRef != null)
+        'courseSourceRef': courseSourceRef,
     };
   }
 }

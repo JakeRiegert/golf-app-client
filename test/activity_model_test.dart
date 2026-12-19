@@ -67,6 +67,20 @@ void main() {
     expect(line, r'Jake changed their OWN score on hole 1 in Round 1 from 4 to 6. Reason: Counted wrong. Skins moved: hole 1 now has no skin, Jake -$15, Sam +$15.');
   });
 
+  test('says when a correction moved a group skin, and when the organizer answered for a group game', () {
+    final moved = describeEvent(
+      event('score_corrected', target: 'sam', changes: {'hole2': {'from': 4, 'to': 6}}, data: {
+        'number': 1,
+        'hole': 2,
+        'groupSkins': {'holes': [{'hole': 2, 'from': 'sam', 'to': 'alex'}], 'money': {'sam': -500, 'alex': 500}},
+      }),
+      name,
+    );
+    expect(moved, endsWith(r' Group skins moved: hole 2 now goes to Alex, Sam -$5, Alex +$5.'));
+    expect(describeEvent(event('skins_entry_set', target: 'sam', data: {'number': 1, 'in': false, 'groupId': 'g1'}), name), "Jake put Sam out of their group's skins for Round 1.");
+    expect(describeEvent(event('skins_entry_set', target: 'sam', data: {'number': 1, 'in': true}), name), 'Jake put Sam in skins for Round 1.');
+  });
+
   test('says You for the signed-in player', () {
     final line = describeEvent(event('score_corrected', target: 'sam', changes: {'hole1': {'from': 4, 'to': 3}}, data: {'number': 1, 'hole': 1}), name, me: 'sam');
     expect(line, startsWith('Jake corrected your score'));

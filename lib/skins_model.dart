@@ -68,6 +68,29 @@ String termsLine({
   ].join(' · ');
 }
 
+/// One round on the money board: "Round 2: pot $40 · live", with the pots of the groups' own games when there are any.
+String roundMoneyLine(Map<String, dynamic> r) {
+  final status = '${r['status']}${r['status'] == 'cancelled' ? ', entries returned' : ''}';
+  final groups = (r['groupGames'] as num?)?.toInt() ?? 0;
+  final field = r['potCents'] as num?;
+  if (groups == 0) return 'Round ${r['number'] ?? ''}: pot ${money(field)} · $status';
+  final games = 'group ${groups == 1 ? 'game' : 'games'} ${money(r['groupPotCents'] as num?)}';
+  final fieldOn = ((r['entryCents'] as num?) ?? 0) > 0 || (field ?? 0) > 0;
+  return 'Round ${r['number'] ?? ''}: ${fieldOn ? 'pot ${money(field)}, ' : ''}$games · $status';
+}
+
+/// The terms of a playing group's own skins game, in one line. Players always choose and an unanswered player is out.
+String groupTermsLine({required bool net, int? entryCents, bool grossBreaksTie = false, bool carryOver = false}) {
+  final lowGross = net && grossBreaksTie;
+  return [
+    if (entryCents != null) '${money(entryCents)} entry',
+    net ? 'net' : 'gross',
+    lowGross ? 'low gross breaks net ties, other ties ${carryOver ? 'carry over' : 'wash'}' : (carryOver ? 'ties carry over' : 'ties wash'),
+    'players choose, unanswered are OUT',
+    "locks when your group's first score is entered",
+  ].join(' · ');
+}
+
 /// Dollars typed by the organizer, or null when it is not an amount the server takes.
 double? parseEntry(String text) {
   final clean = text.trim().replaceFirst('\$', '');
