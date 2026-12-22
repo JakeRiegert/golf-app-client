@@ -3,6 +3,8 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import 'dialog_utils.dart';
+import 'match_model.dart';
+import 'match_panel.dart' show showMatchDecisionsDialog;
 import 'rounds_section.dart' show playerNameOf;
 
 // Ending a round and fixing it afterwards (debug harness, throwaway UI). Players get one button, Finish card; the
@@ -139,7 +141,30 @@ class _RoundEndPanelState extends State<RoundEndPanel> {
   Future<void> _end() async {
     final skins = _skins ? ' Skins pay out on the holes every group played.' : '';
     if (!await _ask('End the round?', 'Players can no longer change scores. You can still correct anything, and everyone is told.$skins', 'End round') || !mounted) return;
-    await _do(() => _run(context, 'endRound', _ids, done: 'Round ended.'));
+    await _do(_endRound);
+  }
+
+  // Ends the round. If matches are unfinished the server refuses and lists them: the organizer decides each one, then it is
+  // sent again with the decisions.
+  Future<bool> _endRound([Map<String, String>? decisions]) async {
+    try {
+      await _functions.httpsCallable('endRound').call({..._ids, 'matchDecisions': ?decisions});
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: const Text('Round ended.'), backgroundColor: Colors.green.shade700));
+      }
+      return true;
+    } on FirebaseFunctionsException catch (e) {
+      final pending = decisions == null ? matchPendingFrom(e.details) : const <Map<String, dynamic>>[];
+      if (pending.isNotEmpty && mounted) {
+        final chosen = await showMatchDecisionsDialog(context, pending, three: matchSetupOf(widget.round).three);
+        if (chosen == null || !mounted) return false;
+        return _endRound(chosen);
+      }
+      if (mounted) showErrorMessage(context, friendlyError(e));
+      return false;
+    }
   }
 
   Future<void> _cancel() async {

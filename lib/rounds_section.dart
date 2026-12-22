@@ -9,6 +9,8 @@ import 'course_model.dart';
 import 'course_page.dart';
 import 'date_field.dart';
 import 'group_skins_panel.dart';
+import 'match_model.dart';
+import 'match_panel.dart';
 import 'recap_model.dart' show recapReady;
 import 'round_recap_page.dart';
 import 'dialog_utils.dart';
@@ -374,7 +376,8 @@ class _RoundCardState extends State<_RoundCard> {
   ) {
     final data = doc.data();
     final teeTime = data['teeTime'];
-    final sides = data['sides'];
+    // Matches inside the group. When the group has none stored the key is left out, which keeps whatever the server has.
+    final matches = data['matches'];
     return {
       'id': doc.id,
       'playerIds': List<String>.from(data['playerIds'] as List),
@@ -382,17 +385,50 @@ class _RoundCardState extends State<_RoundCard> {
       'teeTime': teeTime is Timestamp
           ? teeTime.toDate().toUtc().toIso8601String()
           : null,
-      'sides': sides is List
-          ? [
-              for (final side in sides)
-                {
-                  'playerIds': List<String>.from(
-                    (side as Map)['playerIds'] as List,
-                  ),
-                },
-            ]
-          : null,
+      if (matches is List)
+        'matches': [
+          for (final m in matches)
+            {
+              'id': (m as Map)['id'],
+              'sides': [
+                for (final side in m['sides'] as List)
+                  {
+                    'playerIds': List<String>.from(
+                      (side as Map)['playerIds'] as List,
+                    ),
+                  },
+              ],
+            },
+        ],
     };
+  }
+
+  // Who plays whom inside one group (match play only).
+  Future<void> _editMatches(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> groups,
+    int index,
+  ) async {
+    final doc = groups[index];
+    final playerIds = List<String>.from(doc.data()['playerIds'] as List);
+    final names = await Future.wait([for (final id in playerIds) playerNameOf(id)]);
+    if (!mounted) return;
+    final existing = [
+      for (final m in (doc.data()['matches'] as List?) ?? const []) Map<String, dynamic>.from(m as Map),
+    ];
+    final matches = await showDialog<List<Map<String, Object?>>>(
+      context: context,
+      builder: (_) => MatchesDialog(playerIds: playerIds, names: names, existing: existing),
+    );
+    if (matches == null || !mounted) return;
+    await _run(() async {
+      final payload = [for (final g in groups) _groupPayload(g)];
+      payload[index] = {...payload[index], 'matches': matches};
+      await _call(context, 'setGroups', {
+        'tournamentId': widget.tournamentId,
+        'roundId': widget.roundId,
+        'groups': payload,
+      }, done: 'Matches saved.');
+    });
   }
 
   Future<void> _editGroup(
@@ -547,6 +583,15 @@ class _RoundCardState extends State<_RoundCard> {
             if ((widget.data['skins'] as Map?)?['enabled'] == true ||
                 (widget.canEdit && status == 'scheduled'))
               const Divider(height: 24),
+            MatchSettingsPanel(
+              tournamentId: widget.tournamentId,
+              roundId: widget.roundId,
+              round: widget.data,
+              canEdit: widget.canEdit,
+            ),
+            if (matchEnabled(widget.data) ||
+                (widget.canEdit && (status == 'scheduled' || status == 'live')))
+              const Divider(height: 24),
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: _round.collection('groups').orderBy('order').snapshots(),
               builder: (context, snapshot) {
@@ -636,6 +681,12 @@ class _RoundCardState extends State<_RoundCard> {
                         onEdit: widget.canEdit && !_busy
                             ? () => _editGroup(groups, i)
                             : null,
+                        onMatches: widget.canEdit &&
+                                !_busy &&
+                                matchEnabled(widget.data) &&
+                                (status == 'scheduled' || status == 'live')
+                            ? () => _editMatches(groups, i)
+                            : null,
                       ),
                   ],
                 );
@@ -654,6 +705,7 @@ class _GroupTile extends StatelessWidget {
     required this.data,
     required this.uid,
     required this.onEdit,
+    required this.onMatches,
     required this.tournamentId,
     required this.roundId,
     required this.groupId,
@@ -665,6 +717,7 @@ class _GroupTile extends StatelessWidget {
   final Map<String, dynamic> data;
   final String uid;
   final VoidCallback? onEdit;
+  final VoidCallback? onMatches;
   final String tournamentId;
   final String roundId;
   final String groupId;
@@ -733,6 +786,11 @@ class _GroupTile extends StatelessWidget {
                     onPressed: onEdit,
                   ),
           ),
+          if (matchEnabled(round) && (onMatches != null || (data['matches'] as List?)?.isNotEmpty == true))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: _GroupMatches(playerIds: playerIds, matches: data['matches'], uid: uid, onEdit: onMatches),
+            ),
           // A group's own skins game: the people in the group, and the organizers, see and answer it.
           if ((mine || canEdit) && round['status'] != 'cancelled')
             Padding(
@@ -749,6 +807,50 @@ class _GroupTile extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+// The matches set inside one group: "Match 1: Alex v Sam", and a button for the organizer to change them.
+class _GroupMatches extends StatelessWidget {
+  const _GroupMatches({required this.playerIds, required this.matches, required this.uid, required this.onEdit});
+
+  final List<String> playerIds;
+  final Object? matches;
+  final String uid;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = [for (final m in (matches as List?) ?? const []) Map<String, dynamic>.from(m as Map)];
+    return FutureBuilder<List<String>>(
+      future: Future.wait([for (final id in playerIds) playerNameOf(id)]),
+      builder: (context, snapshot) {
+        final names = snapshot.data;
+        String name(String id) {
+          final i = playerIds.indexOf(id);
+          return names == null || i < 0 ? '...' : names[i];
+        }
+
+        List<String> side(Map<String, dynamic> m, int i) => [
+          for (final id in ((m['sides'] as List)[i] as Map)['playerIds'] as List) name('$id'),
+        ];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (list.isEmpty)
+              Text('No matches set in this group.', style: Theme.of(context).textTheme.bodySmall)
+            else
+              for (var i = 0; i < list.length; i++)
+                Text('Match ${i + 1}: ${matchTitle(side(list[i], 0), side(list[i], 1))}'),
+            if (onEdit != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(onPressed: onEdit, icon: const Icon(Icons.sports_golf), label: Text(list.isEmpty ? 'Set matches' : 'Change matches')),
+              ),
+          ],
+        );
+      },
     );
   }
 }

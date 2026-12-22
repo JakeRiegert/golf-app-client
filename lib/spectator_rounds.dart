@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'leaderboard_panel.dart';
+import 'match_model.dart' show matchEnabled;
+import 'match_panel.dart';
 import 'recap_model.dart' show recapReady;
 import 'round_recap_page.dart';
 import 'skins_panel.dart';
@@ -84,6 +86,17 @@ class _SpectatorRoundsState extends State<SpectatorRounds> {
                   label: const Text('Round recap'),
                 ),
               ),
+            if (matchEnabled(selected.data())) ...[
+              const SizedBox(height: 16),
+              MatchBoard(
+                key: ValueKey('match-${selected.id}'),
+                tournamentId: widget.tournamentId,
+                roundId: selected.id,
+                round: selected.data(),
+                uid: widget.uid,
+                spectator: true,
+              ),
+            ],
             const SizedBox(height: 16),
             SkinsPanel(
               key: ValueKey('skins-${selected.id}'),

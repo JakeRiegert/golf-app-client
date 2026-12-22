@@ -11,6 +11,7 @@ const types = [
   'round_cancelled', 'score_corrected', 'playing_handicap_changed', 'card_incomplete', 'card_marked_incomplete',
   'late_score_added', 'own_score_corrected', 'skins_settings_changed', 'skins_entry_set', 'skins_answer_voided',
   'skins_payment_received', 'skins_payment_undone', 'skins_money_visibility_changed', 'skins_plan_changed', 'group_skins_moved',
+  'match_settings_changed', 'hole_conceded', 'concession_undone', 'match_decision_set',
 ];
 
 String name(String id) => const {'jake': 'Jake', 'sam': 'Sam', 'alex': 'Alex'}[id] ?? id;
@@ -19,6 +20,13 @@ FeedEvent event(String type, {String? actor = 'jake', String? target, Map<String
     FeedEvent.fromMap('e-$type', {'type': type, 'actorId': actor, 'targetPlayerId': target, 'changes': changes, 'data': data, 'at': at});
 
 void main() {
+  test('match play events read as sentences', () {
+    expect(describeEvent(event('hole_conceded', data: {'number': 2, 'hole': 7}), name), 'Jake conceded hole 7 in Round 2. The hole goes to the other side.');
+    expect(describeEvent(event('concession_undone', data: {'number': 2, 'hole': 7}), name), 'Jake took back the concession of hole 7 in Round 2.');
+    expect(describeEvent(event('match_decision_set', data: {'number': 2, 'decision': 'halve'}), name), 'Jake decided an unfinished match part in Round 2: point split.');
+    expect(describeEvent(event('match_settings_changed', data: {'number': 2, 'enabled': false}), name), 'Jake turned match play off for Round 2.');
+  });
+
   test('every event type reads as a sentence, never a raw type name', () {
     for (final type in types) {
       final line = describeEvent(event(type, target: 'sam', data: {'number': 2}), name);

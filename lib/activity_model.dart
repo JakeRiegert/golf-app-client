@@ -2,6 +2,7 @@
 // unit tested. The server writes one event per meaningful change; this turns an event into a line a player can read.
 // Names are never stored in events, only ids, so the caller supplies a name lookup.
 
+import 'match_model.dart' show decisionShort;
 import 'skins_model.dart';
 
 const List<String> feedCategories = ['essentials', 'changes', 'roster', 'scoring', 'moments'];
@@ -186,6 +187,15 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
       return '$actor ended $round.${incomplete > 0 ? ' $incomplete ${incomplete == 1 ? 'card is' : 'cards are'} incomplete.' : ''} Only the organizer can change scores now.';
     case 'round_cancelled':
       return '$actor cancelled $round. Its scores are kept but do not count.$because';
+    case 'match_settings_changed':
+      if (e.data['enabled'] != true) return '$actor turned match play off for $round.';
+      return '$actor set match play for $round.';
+    case 'hole_conceded':
+      return '$actor conceded hole ${e.data['hole']} in $round. The hole goes to the other side.';
+    case 'concession_undone':
+      return '$actor took back the concession of hole ${e.data['hole']} in $round.';
+    case 'match_decision_set':
+      return '$actor decided an unfinished match part in $round: ${decisionShort('${e.data['decision']}')}.';
     case 'skins_settings_changed':
       if (e.data['enabled'] != true) return '$actor turned skins off for $round.';
       final entry = e.data['entry'];
