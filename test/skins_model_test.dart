@@ -97,6 +97,12 @@ void main() {
       expect(groupTermsLine(net: false, grossBreaksTie: true, carryOver: true), contains('gross · ties carry over'));
     });
 
+    test('knows when a group has a score, so its skins can no longer be set up', () {
+      expect(groupHasScores([]), isFalse);
+      expect(groupHasScores([{'holes': {}}, {'playerId': 'a'}]), isFalse);
+      expect(groupHasScores([{'holes': {}}, {'holes': {'1': {'strokes': 4}}}]), isTrue);
+    });
+
     test("shows a round's pot and the pots of its groups' own games on the money board", () {
       expect(roundMoneyLine({'number': 1, 'potCents': 4000, 'status': 'live'}), r'Round 1: pot $40 · live');
       expect(roundMoneyLine({'number': 2, 'potCents': 0, 'status': 'cancelled'}), r'Round 2: pot $0 · cancelled, entries returned');

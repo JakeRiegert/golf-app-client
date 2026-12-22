@@ -58,6 +58,12 @@ class _GroupSkinsPanelState extends State<GroupSkinsPanel> {
       .doc(widget.groupId)
       .snapshots();
 
+  // The group's cards, read only while there is no game yet (a game's own lock says when the group started).
+  late final _cards = _round
+      .collection('cards')
+      .where(FieldPath.documentId, whereIn: widget.playerIds)
+      .snapshots();
+
   bool _busy = false;
   final Map<String, String> _names = {};
 
@@ -98,14 +104,21 @@ class _GroupSkinsPanelState extends State<GroupSkinsPanel> {
         final game = snapshot.data!.data();
         final open = status == 'scheduled' || status == 'live';
         if (game == null) {
-          if (!open) return const SizedBox.shrink();
-          return Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _busy ? null : () => _setUp(null),
-              icon: const Icon(Icons.attach_money),
-              label: const Text('Set up group skins'),
-            ),
+          if (!open || widget.playerIds.isEmpty) return const SizedBox.shrink();
+          // Once the group has a score its skins can no longer be set up (the server refuses), so the button goes.
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _cards,
+            builder: (context, cards) {
+              if (!cards.hasData || groupHasScores(cards.data!.docs.map((d) => d.data()))) return const SizedBox.shrink();
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _busy ? null : () => _setUp(null),
+                  icon: const Icon(Icons.attach_money),
+                  label: const Text('Set up group skins'),
+                ),
+              );
+            },
           );
         }
         final theme = Theme.of(context);

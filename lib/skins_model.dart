@@ -68,6 +68,15 @@ String termsLine({
   ].join(' · ');
 }
 
+/// Whether any of a group's cards has a hole on it: from then on the group's skins can no longer be set up.
+bool groupHasScores(Iterable<Map<String, dynamic>> cards) {
+  for (final card in cards) {
+    final holes = card['holes'];
+    if (holes is Map && holes.isNotEmpty) return true;
+  }
+  return false;
+}
+
 /// One round on the money board: "Round 2: pot $40 · live", with the pots of the groups' own games when there are any.
 String roundMoneyLine(Map<String, dynamic> r) {
   final status = '${r['status']}${r['status'] == 'cancelled' ? ', entries returned' : ''}';

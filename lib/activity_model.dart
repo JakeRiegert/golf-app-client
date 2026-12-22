@@ -199,7 +199,10 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
           '${planned == 0 ? 'Rounds added later take it.' : '$planned ${planned == 1 ? 'round that has' : 'rounds that have'} not started took it, and so will rounds added later.'}'
           '${((e.data['answersCleared'] as num?)?.toInt() ?? 0) > 0 ? ' The terms changed, so answer in or out again.' : ''}';
     case 'skins_entry_set':
-      return '$actor put $target ${e.data['in'] == true ? 'in' : 'out of'} ${e.data['groupId'] == null ? 'skins' : "their group's skins"} for $round.';
+      return '$actor put $target ${e.data['in'] == true ? 'in' : 'out of'} ${e.data['groupId'] == null ? 'skins' : (e.targetPlayerId == me ? "your group's skins" : "their group's skins")} for $round.';
+    case 'group_skins_moved':
+      final fixed = e.data['correctedPlayerId'];
+      return '$actor corrected ${whose('$fixed')} score on hole ${e.data['hole']} in $round.${_skinsMoved(e.data['groupSkins'], whom, label: 'Group skins')}';
     case 'skins_answer_voided':
       return 'An earlier score arrived late, so ${whose(e.targetPlayerId)} later skins answer for $round no longer counts: ${e.data['in'] == true ? 'in' : 'out'}.';
     case 'skins_payment_received':
@@ -251,10 +254,13 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
 // What a correction did to skins and money, when it did anything.
 String _skinsMoved(Object? skins, String Function(String? id) whom, {String label = 'Skins'}) {
   if (skins is! Map) return '';
+  // Always the same order, so everyone reads the same sentence.
+  final holes = [...((skins['holes'] as List?) ?? const []).cast<Map>()]..sort((a, b) => (a['hole'] as num).compareTo(b['hole'] as num));
+  final money = [...((skins['money'] as Map?) ?? const {}).entries]..sort((a, b) => '${a.key}'.compareTo('${b.key}'));
   final parts = <String>[
-    for (final h in (skins['holes'] as List?) ?? const [])
-      'hole ${(h as Map)['hole']} now ${h['to'] == null ? 'has no skin' : 'goes to ${whom('${h['to']}')}'}',
-    for (final e in ((skins['money'] as Map?) ?? const {}).entries)
+    for (final h in holes)
+      'hole ${h['hole']} now ${h['to'] == null ? 'has no skin' : 'goes to ${whom('${h['to']}')}'}',
+    for (final e in money)
       '${whom('${e.key}')} ${(e.value as num) > 0 ? '+' : '-'}\$${_number((e.value as num).abs() / 100)}',
   ];
   return parts.isEmpty ? '' : ' $label moved: ${parts.join(', ')}.';
