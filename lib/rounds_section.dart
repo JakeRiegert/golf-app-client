@@ -9,6 +9,8 @@ import 'course_model.dart';
 import 'course_page.dart';
 import 'date_field.dart';
 import 'group_skins_panel.dart';
+import 'recap_model.dart' show recapReady;
+import 'round_recap_page.dart';
 import 'dialog_utils.dart';
 import 'round_planning.dart';
 import 'skins_model.dart' show openChooseRounds;
@@ -486,6 +488,24 @@ class _RoundCardState extends State<_RoundCard> {
               'Course: ${_courseText()}',
               style: theme.textTheme.bodyMedium,
             ),
+            if (recapReady(widget.data))
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => RoundRecapPage(
+                        tournamentId: widget.tournamentId,
+                        roundId: widget.roundId,
+                        title: _title(),
+                        uid: widget.uid,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.insights),
+                  label: const Text('Round recap'),
+                ),
+              ),
             if (widget.canEdit)
               Wrap(
                 children: [

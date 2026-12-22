@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'leaderboard_panel.dart';
+import 'recap_model.dart' show recapReady;
+import 'round_recap_page.dart';
 import 'skins_panel.dart';
 
 // The Rounds page for someone watching a public tournament (debug harness, throwaway UI): each round's leaderboard and
@@ -63,6 +65,25 @@ class _SpectatorRoundsState extends State<SpectatorRounds> {
               round: selected.data(),
               myId: widget.uid,
             ),
+            if (recapReady(selected.data()))
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => RoundRecapPage(
+                        tournamentId: widget.tournamentId,
+                        roundId: selected.id,
+                        title: label(selected).split(' · ').first,
+                        uid: widget.uid,
+                        spectator: true,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.insights),
+                  label: const Text('Round recap'),
+                ),
+              ),
             const SizedBox(height: 16),
             SkinsPanel(
               key: ValueKey('skins-${selected.id}'),
