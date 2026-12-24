@@ -84,10 +84,12 @@ String sourceOf(Map<String, dynamic>? round) {
 }
 
 class AggregateSetup {
-  const AggregateSetup({required this.count, required this.net, required this.places});
+  const AggregateSetup({required this.count, required this.net, required this.places, this.stableford = false});
 
   final int count;
   final bool net;
+  // The teams add up the round's Stableford totals (highest wins) instead of stroke play scores to par (lowest wins).
+  final bool stableford;
   final List<num> places;
 }
 
@@ -98,6 +100,7 @@ AggregateSetup aggregateSetupOf(Map<String, dynamic>? round) {
   return AggregateSetup(
     count: agg['count'] is num ? (agg['count'] as num).toInt() : 4,
     net: agg['scoring'] != 'gross',
+    stableford: agg['format'] == 'stableford',
     places: places is List && places.isNotEmpty ? [for (final p in places) p as num] : const [1],
   );
 }
@@ -125,6 +128,7 @@ String aggregateLine(AggregateSetup a) {
   final pay = a.places.length == 1
       ? '1st place gets ${pointsText(a.places.first)}'
       : [for (var i = 0; i < a.places.length; i++) '${_ordinal(i)} ${pointsText(a.places[i])}'].join(', ');
+  if (a.stableford) return "Each team's best ${a.count} Stableford ${a.count == 1 ? 'total' : 'totals'} added up, highest wins. $pay.";
   return "Each team's best ${a.count} ${a.net ? 'net' : 'gross'} ${a.count == 1 ? 'score' : 'scores'} added up, lowest wins. $pay.";
 }
 

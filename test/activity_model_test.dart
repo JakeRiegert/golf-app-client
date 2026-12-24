@@ -54,6 +54,7 @@ void main() {
     expect(describeEvent(event('team_competition_changed', data: {'enabled': true}), name), 'Jake turned the team competition on.');
     expect(describeEvent(event('team_competition_changed', data: {'enabled': false}), name), 'Jake turned the team competition off.');
     expect(describeEvent(event('round_team_points_changed', data: {'number': 2, 'to': {'source': 'aggregate'}}), name), "Jake set the team points for Round 2 to come from each team's best scores.");
+    expect(describeEvent(event('round_team_points_changed', data: {'number': 2, 'to': {'source': 'aggregate', 'aggregate': {'format': 'stableford'}}}), name), "Jake set the team points for Round 2 to come from each team's best Stableford totals.");
     expect(describeEvent(event('round_team_points_changed', data: {'number': 2, 'to': {'source': 'match'}}), name), 'Jake set the team points for Round 2 to come from the matches.');
   });
 

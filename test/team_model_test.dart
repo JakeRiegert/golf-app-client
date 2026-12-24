@@ -9,6 +9,7 @@ Map<String, dynamic> doc(List<List<Object>> teams, {bool provisional = true, boo
 };
 
 void main() {
+  aggregateFormatTests();
   cupTests();
   potTests();
   group('the scoreboard', () {
@@ -156,5 +157,16 @@ void cupTests() {
       'Aces win the cup! Aces 14½, Birdies 11. Jake sealed it by winning hole 16 (3&2) against Sam; Alex sealed it by winning hole 17 (2&1) against Sam.',
     );
     expect(cupLine('decided', {'leaderName': 'Aces', 'standings': [], 'sealed': []}, name), 'Aces win the cup!');
+  });
+}
+
+void aggregateFormatTests() {
+  test('the team points line says whose scores are added up', () {
+    final stroke = aggregateSetupOf({'teamPoints': {'source': 'aggregate', 'aggregate': {'count': 4, 'scoring': 'gross', 'places': [2, 1]}}});
+    expect(stroke.stableford, false);
+    expect(aggregateLine(stroke), "Each team's best 4 gross scores added up, lowest wins. 1st 2, 2nd 1.");
+    final sf = aggregateSetupOf({'teamPoints': {'source': 'aggregate', 'aggregate': {'count': 3, 'format': 'stableford', 'places': [1]}}});
+    expect(sf.stableford, true);
+    expect(aggregateLine(sf), "Each team's best 3 Stableford totals added up, highest wins. 1st place gets 1.");
   });
 }

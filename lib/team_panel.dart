@@ -184,6 +184,7 @@ class _TeamPointsDialogState extends State<_TeamPointsDialog> {
   late String _source = widget.source;
   late int _count = widget.aggregate.count.clamp(1, 12);
   late bool _net = widget.aggregate.net;
+  late bool _stableford = widget.aggregate.stableford;
   late final TextEditingController _places = TextEditingController(text: placesText(widget.aggregate.places));
   String? _error;
 
@@ -226,10 +227,19 @@ class _TeamPointsDialogState extends State<_TeamPointsDialog> {
             const SizedBox(height: 8),
             SegmentedButton<bool>(
               showSelectedIcon: false,
-              segments: const [ButtonSegment(value: true, label: Text('Net')), ButtonSegment(value: false, label: Text('Gross'))],
-              selected: {_net},
-              onSelectionChanged: (v) => setState(() => _net = v.first),
+              segments: const [ButtonSegment(value: false, label: Text('Stroke play')), ButtonSegment(value: true, label: Text('Stableford'))],
+              selected: {_stableford},
+              onSelectionChanged: (v) => setState(() => _stableford = v.first),
             ),
+            if (_stableford)
+              const Text('Uses each player\'s Stableford total for the round (points, plus handicap if the round adds it). The round needs Stableford turned on. Highest team total wins.')
+            else
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [ButtonSegment(value: true, label: Text('Net')), ButtonSegment(value: false, label: Text('Gross'))],
+                selected: {_net},
+                onSelectionChanged: (v) => setState(() => _net = v.first),
+              ),
             TextField(
               controller: _places,
               decoration: InputDecoration(labelText: 'Points for 1st, 2nd, 3rd place', helperText: 'Like "2, 1" or "3, 2, 1". Teams that tie share the places.', errorText: _error),
@@ -250,7 +260,7 @@ class _TeamPointsDialogState extends State<_TeamPointsDialog> {
             setState(() => _error = 'Use up to 8 numbers, halves only, highest first.');
             return;
           }
-          popDialog(context, <String, Object?>{'source': 'aggregate', 'count': _count, 'scoring': _net ? 'net' : 'gross', 'places': places});
+          popDialog(context, <String, Object?>{'source': 'aggregate', 'count': _count, 'scoring': _net ? 'net' : 'gross', 'format': _stableford ? 'stableford' : 'strokePlay', 'places': places});
         },
         child: const Text('Save'),
       ),
@@ -345,6 +355,9 @@ class _RoundTeamsBoardState extends State<RoundTeamsBoard> {
     if (agg == null) return const [];
     final teams = [for (final t in (agg['teams'] as List?) ?? const []) Map<String, dynamic>.from(t as Map)];
     final ids = {for (final t in teams) for (final c in (t['counted'] as List?) ?? const []) '${(c as Map)['playerId']}'}.toList();
+    // Stroke play totals are shown to par (+2, E); a Stableford total is just a number.
+    final stableford = agg['format'] == 'stableford';
+    String fmt(num? v) => stableford ? (v == null ? '-' : '${v.round()}') : _par(v);
     return [
       FutureBuilder<List<String>>(
         future: Future.wait([for (final id in ids) playerNameOf(id)]),
@@ -355,13 +368,20 @@ class _RoundTeamsBoardState extends State<RoundTeamsBoard> {
             children: [
               for (final t in teams)
                 Text(
-                  '${names[t['teamId']] ?? t['teamId']}: ${t['total'] == null ? 'no scores yet' : _par(t['total'] as num?)}'
-                  '${((t['counted'] as List?) ?? const []).isEmpty ? '' : ' (${[for (final c in t['counted'] as List) '${byId['${(c as Map)['playerId']}'] ?? '...'} ${_par(c['toPar'] as num?)}'].join(', ')})'}'
-                  '${(t['missing'] as num? ?? 0) > 0 ? ', ${t['missing']} missing counted as ${_par(agg['fill'] as num?)}' : ''}',
+                  '${names[t['teamId']] ?? t['teamId']}: ${t['total'] == null ? 'no scores yet' : fmt(t['total'] as num?)}'
+                  '${((t['counted'] as List?) ?? const []).isEmpty ? '' : ' (${[for (final c in t['counted'] as List) '${byId['${(c as Map)['playerId']}'] ?? '...'} ${fmt(c['toPar'] as num?)}'].join(', ')})'}'
+                  '${(t['missing'] as num? ?? 0) > 0 ? ', ${t['missing']} missing counted as ${fmt(agg['fill'] as num?)}' : ''}',
                   style: theme.textTheme.bodySmall,
                 ),
+              if (agg['missingFormat'] == true)
+                Text('This round is set to count Stableford but does not play it, so nothing counts. Turn Stableford on for the round.', style: theme.textTheme.bodySmall),
               if (((agg['noHandicap'] as List?) ?? const []).isNotEmpty)
-                Text('${(agg['noHandicap'] as List).length} player(s) have no handicap, so their net score does not count.', style: theme.textTheme.bodySmall),
+                Text(
+                  stableford
+                      ? '${(agg['noHandicap'] as List).length} player(s) have no handicap, so their Stableford total does not count.'
+                      : '${(agg['noHandicap'] as List).length} player(s) have no handicap, so their net score does not count.',
+                  style: theme.textTheme.bodySmall,
+                ),
             ],
           );
         },

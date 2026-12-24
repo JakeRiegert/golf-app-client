@@ -211,7 +211,8 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
     case 'round_team_points_changed':
       final to = e.data['to'];
       final source = to is Map ? to['source'] : null;
-      final what = source == 'match' ? 'the matches' : (source == 'aggregate' ? "each team's best scores" : 'nothing');
+      final stableford = to is Map && to['aggregate'] is Map && (to['aggregate'] as Map)['format'] == 'stableford';
+      final what = source == 'match' ? 'the matches' : (source == 'aggregate' ? (stableford ? "each team's best Stableford totals" : "each team's best scores") : 'nothing');
       return '$actor set the team points for $round to come from $what.';
     case 'hole_conceded':
       // Name the side that gave the hole up: an organizer can record it for them.
