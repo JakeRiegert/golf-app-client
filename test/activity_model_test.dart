@@ -11,7 +11,7 @@ const types = [
   'round_cancelled', 'score_corrected', 'playing_handicap_changed', 'card_incomplete', 'card_marked_incomplete',
   'late_score_added', 'own_score_corrected', 'skins_settings_changed', 'skins_entry_set', 'skins_answer_voided',
   'skins_payment_received', 'skins_payment_undone', 'skins_money_visibility_changed', 'skins_plan_changed', 'group_skins_moved',
-  'match_settings_changed', 'hole_conceded', 'concession_undone', 'match_decision_set',
+  'match_settings_changed', 'hole_conceded', 'concession_undone', 'match_decision_set', 'team_competition_changed', 'round_team_points_changed',
 ];
 
 String name(String id) => const {'jake': 'Jake', 'sam': 'Sam', 'alex': 'Alex'}[id] ?? id;
@@ -20,6 +20,13 @@ FeedEvent event(String type, {String? actor = 'jake', String? target, Map<String
     FeedEvent.fromMap('e-$type', {'type': type, 'actorId': actor, 'targetPlayerId': target, 'changes': changes, 'data': data, 'at': at});
 
 void main() {
+  test('team competition events read as sentences', () {
+    expect(describeEvent(event('team_competition_changed', data: {'enabled': true}), name), 'Jake turned the team competition on.');
+    expect(describeEvent(event('team_competition_changed', data: {'enabled': false}), name), 'Jake turned the team competition off.');
+    expect(describeEvent(event('round_team_points_changed', data: {'number': 2, 'to': {'source': 'aggregate'}}), name), "Jake set the team points for Round 2 to come from each team's best scores.");
+    expect(describeEvent(event('round_team_points_changed', data: {'number': 2, 'to': {'source': 'match'}}), name), 'Jake set the team points for Round 2 to come from the matches.');
+  });
+
   test('match play events read as sentences', () {
     expect(describeEvent(event('hole_conceded', data: {'number': 2, 'hole': 7, 'playerIds': ['jake']}), name), 'Jake conceded hole 7 in Round 2. The hole goes to the other side.');
     // Recorded by the organizer for the other side, in the shape the server writes.

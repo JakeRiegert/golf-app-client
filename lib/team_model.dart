@@ -1,0 +1,161 @@
+import 'match_model.dart' show pointsText;
+
+// The plain words the team competition screens show. No Firebase and no widgets, so they are unit-tested. The server
+// decides everything (functions/src/teamRules.ts, teamPoints.ts); this only turns its documents into sentences.
+
+class TeamRow {
+  const TeamRow({required this.teamId, required this.name, required this.color, required this.points, required this.projected, required this.remaining});
+
+  final String teamId;
+  final String name;
+  final String? color;
+  final num points;
+  final num projected;
+  final num remaining;
+}
+
+/// The tournament's team standings document: whether it is on, and the teams in order.
+class TeamBoard {
+  const TeamBoard({required this.enabled, required this.provisional, required this.tied, required this.rows});
+
+  final bool enabled;
+  final bool provisional;
+  final bool tied;
+  final List<TeamRow> rows;
+
+  static const off = TeamBoard(enabled: false, provisional: true, tied: false, rows: []);
+}
+
+TeamBoard teamBoardOf(Map<String, dynamic>? doc) {
+  if (doc == null || doc['enabled'] != true) return TeamBoard.off;
+  num n(Object? v) => v is num ? v : 0;
+  return TeamBoard(
+    enabled: true,
+    provisional: doc['provisional'] != false,
+    tied: doc['tied'] == true,
+    rows: [
+      for (final t in (doc['teams'] as List?) ?? const [])
+        TeamRow(
+          teamId: '${(t as Map)['teamId']}',
+          name: '${t['name'] ?? t['teamId']}',
+          color: t['color'] as String?,
+          points: n(t['points']),
+          projected: n(t['projected']),
+          remaining: n(t['remaining']),
+        ),
+    ],
+  );
+}
+
+/// "Aces lead 7½ to 4½", "Tied at 6", "Aces 7½, Birdies 4½, Cobras 3" for three or more.
+String standingLine(TeamBoard board) {
+  final rows = board.rows;
+  if (rows.isEmpty) return 'No points yet.';
+  if (rows.every((r) => r.points == 0 && r.projected == 0)) return 'No points yet.';
+  final first = rows.first;
+  if (rows.length == 2) {
+    final second = rows[1];
+    if (first.points == second.points) return 'Tied at ${pointsText(first.points)}';
+    return '${first.name} ${board.provisional ? 'lead' : 'won'} ${pointsText(first.points)} to ${pointsText(second.points)}';
+  }
+  final all = rows.map((r) => '${r.name} ${pointsText(r.points)}').join(', ');
+  return board.tied ? 'Tied for the lead: $all' : all;
+}
+
+/// "7 points still to play" for the whole event, when anything is left; null otherwise.
+String? toPlayLine(TeamBoard board) {
+  if (board.rows.isEmpty) return null;
+  final left = board.rows.map((r) => r.remaining).reduce((a, b) => a > b ? a : b);
+  if (left <= 0) return null;
+  return '${pointsText(left)} ${left == 1 ? 'point' : 'points'} still to play';
+}
+
+/// Where a round's team points come from, as the round card says it.
+String sourceOf(Map<String, dynamic>? round) {
+  final raw = round?['teamPoints'];
+  final source = raw is Map ? raw['source'] : null;
+  if (source == 'match' || source == 'aggregate' || source == 'none') return '$source';
+  return (round?['match'] is Map && (round!['match'] as Map)['enabled'] == true) ? 'match' : 'none';
+}
+
+class AggregateSetup {
+  const AggregateSetup({required this.count, required this.net, required this.places});
+
+  final int count;
+  final bool net;
+  final List<num> places;
+}
+
+AggregateSetup aggregateSetupOf(Map<String, dynamic>? round) {
+  final raw = round?['teamPoints'];
+  final agg = raw is Map && raw['aggregate'] is Map ? raw['aggregate'] as Map : const {};
+  final places = agg['places'];
+  return AggregateSetup(
+    count: agg['count'] is num ? (agg['count'] as num).toInt() : 4,
+    net: agg['scoring'] != 'gross',
+    places: places is List && places.isNotEmpty ? [for (final p in places) p as num] : const [1],
+  );
+}
+
+String placesText(List<num> places) => places.map(pointsText).join(', ');
+
+/// "2, 1" or "2 1" into places; null when it is not a sensible list (1 to 8 numbers, halves only, never going up).
+List<double>? parsePlaces(String text) {
+  final parts = text.split(RegExp(r'[,\s]+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty || parts.length > 8) return null;
+  final out = <double>[];
+  for (final p in parts) {
+    final v = double.tryParse(p.replaceAll('½', '.5'));
+    if (v == null || v < 0 || v > 10 || v * 2 != (v * 2).roundToDouble()) return null;
+    if (out.isNotEmpty && v > out.last) return null;
+    out.add(v);
+  }
+  return out;
+}
+
+String _ordinal(int i) => const ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'][i];
+
+/// "Best 4 net scores of each team; 1st place 2, 2nd place 1".
+String aggregateLine(AggregateSetup a) {
+  final pay = a.places.length == 1
+      ? '1st place gets ${pointsText(a.places.first)}'
+      : [for (var i = 0; i < a.places.length; i++) '${_ordinal(i)} ${pointsText(a.places[i])}'].join(', ');
+  return "Each team's best ${a.count} ${a.net ? 'net' : 'gross'} ${a.count == 1 ? 'score' : 'scores'} added up, lowest wins. $pay.";
+}
+
+/// The line under "Team points" on a round card.
+String sourceLine(Map<String, dynamic>? round) {
+  switch (sourceOf(round)) {
+    case 'match':
+      return 'Counted from the matches: each part goes to the team of the side that wins it.';
+    case 'aggregate':
+      return aggregateLine(aggregateSetupOf(round));
+    default:
+      return 'This round does not count for the teams.';
+  }
+}
+
+String problemText(String? problem) {
+  switch (problem) {
+    case 'sameTeam':
+      return 'both sides are on the same team, so it counts for nobody';
+    case 'mixedSide':
+      return 'a side has players from different teams, so it counts for nobody';
+    case 'noTeam':
+      return 'a player has no team, so it counts for nobody';
+    default:
+      return '';
+  }
+}
+
+/// "Aces 2, Birdies 1½" from a round's totals map, in the order given by [order] (the tournament's team order).
+String roundTotalsLine(Map<String, dynamic>? totals, List<TeamRow> order, {bool projected = false}) {
+  if (totals == null) return '';
+  return [
+    for (final t in order)
+      if (totals[t.teamId] is Map) '${t.name} ${pointsText((totals[t.teamId] as Map)[projected ? 'projected' : 'points'] as num? ?? 0)}',
+  ].join(', ');
+}
+
+/// "(→ 1½)" when a team's projected points differ from what is settled.
+String projectedNote(TeamRow row) => row.projected == row.points ? '' : ' (heading for ${pointsText(row.projected)})';

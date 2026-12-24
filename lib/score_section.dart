@@ -7,6 +7,7 @@ import 'dialog_utils.dart';
 import 'leaderboard_panel.dart';
 import 'match_model.dart' show matchEnabled;
 import 'match_panel.dart';
+import 'team_panel.dart';
 import 'round_end_panel.dart';
 import 'rounds_section.dart' show playerNameOf;
 import 'scoring_helpers.dart';
@@ -336,6 +337,8 @@ class _RoundScoringState extends State<_RoundScoring> {
                       const Divider(height: 32),
                       MatchBoard(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, uid: widget.uid, isAdmin: widget.isAdmin),
                     ],
+                    const SizedBox(height: 16),
+                    RoundTeamsBoard(tournamentId: widget.tournamentId, roundId: widget.roundId),
                     if (widget.isAdmin) ...[
                       const Divider(height: 32),
                       RoundEndPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round),

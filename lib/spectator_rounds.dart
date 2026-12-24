@@ -7,6 +7,7 @@ import 'match_panel.dart';
 import 'recap_model.dart' show recapReady;
 import 'round_recap_page.dart';
 import 'skins_panel.dart';
+import 'team_panel.dart';
 
 // The Rounds page for someone watching a public tournament (debug harness, throwaway UI): each round's leaderboard and
 // nothing else. A spectator cannot read scores, check-in or the organizer's tools (the rules refuse them), only the
@@ -97,6 +98,8 @@ class _SpectatorRoundsState extends State<SpectatorRounds> {
                 spectator: true,
               ),
             ],
+            const SizedBox(height: 16),
+            RoundTeamsBoard(key: ValueKey('teams-${selected.id}'), tournamentId: widget.tournamentId, roundId: selected.id),
             const SizedBox(height: 16),
             SkinsPanel(
               key: ValueKey('skins-${selected.id}'),

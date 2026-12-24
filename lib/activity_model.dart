@@ -192,6 +192,13 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
       final after = e.data['to'];
       if (after is! Map || after['enabled'] != true) return '$actor turned match play off for $round.';
       return '$actor set match play for $round.';
+    case 'team_competition_changed':
+      return '$actor turned the team competition ${e.data['enabled'] == true ? 'on' : 'off'}.';
+    case 'round_team_points_changed':
+      final to = e.data['to'];
+      final source = to is Map ? to['source'] : null;
+      final what = source == 'match' ? 'the matches' : (source == 'aggregate' ? "each team's best scores" : 'nothing');
+      return '$actor set the team points for $round to come from $what.';
     case 'hole_conceded':
       // Name the side that gave the hole up: an organizer can record it for them.
       final side = [for (final id in (e.data['playerIds'] as List?) ?? const []) '$id'];
