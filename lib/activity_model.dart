@@ -188,14 +188,21 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
     case 'round_cancelled':
       return '$actor cancelled $round. Its scores are kept but do not count.$because';
     case 'match_settings_changed':
-      if (e.data['enabled'] != true) return '$actor turned match play off for $round.';
+      // The server sends the settings before and after, as from and to.
+      final after = e.data['to'];
+      if (after is! Map || after['enabled'] != true) return '$actor turned match play off for $round.';
       return '$actor set match play for $round.';
     case 'hole_conceded':
-      return '$actor conceded hole ${e.data['hole']} in $round. The hole goes to the other side.';
+      // Name the side that gave the hole up: an organizer can record it for them.
+      final side = [for (final id in (e.data['playerIds'] as List?) ?? const []) '$id'];
+      final conceded = side.isEmpty || side.contains(e.actorId)
+          ? '$actor conceded'
+          : '$actor recorded that ${side.map(whom).join(' & ')} conceded';
+      return '$conceded hole ${e.data['hole']} in $round. The hole goes to the other side.';
     case 'concession_undone':
       return '$actor took back the concession of hole ${e.data['hole']} in $round.';
     case 'match_decision_set':
-      return '$actor decided an unfinished match part in $round: ${decisionShort('${e.data['decision']}')}.';
+      return '$actor decided an unfinished match part in $round: ${decisionShort('${e.data['to']}')}.';
     case 'skins_settings_changed':
       if (e.data['enabled'] != true) return '$actor turned skins off for $round.';
       final entry = e.data['entry'];

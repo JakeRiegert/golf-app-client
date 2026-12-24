@@ -21,10 +21,15 @@ FeedEvent event(String type, {String? actor = 'jake', String? target, Map<String
 
 void main() {
   test('match play events read as sentences', () {
-    expect(describeEvent(event('hole_conceded', data: {'number': 2, 'hole': 7}), name), 'Jake conceded hole 7 in Round 2. The hole goes to the other side.');
+    expect(describeEvent(event('hole_conceded', data: {'number': 2, 'hole': 7, 'playerIds': ['jake']}), name), 'Jake conceded hole 7 in Round 2. The hole goes to the other side.');
+    // Recorded by the organizer for the other side, in the shape the server writes.
+    expect(describeEvent(event('hole_conceded', data: {'number': 2, 'hole': 7, 'playerIds': ['sam', 'alex']}), name), 'Jake recorded that Sam & Alex conceded hole 7 in Round 2. The hole goes to the other side.');
+    expect(describeEvent(event('hole_conceded', data: {'number': 2, 'hole': 7, 'playerIds': ['sam']}), name, me: 'sam'), 'Jake recorded that you conceded hole 7 in Round 2. The hole goes to the other side.');
     expect(describeEvent(event('concession_undone', data: {'number': 2, 'hole': 7}), name), 'Jake took back the concession of hole 7 in Round 2.');
-    expect(describeEvent(event('match_decision_set', data: {'number': 2, 'decision': 'halve'}), name), 'Jake decided an unfinished match part in Round 2: point split.');
-    expect(describeEvent(event('match_settings_changed', data: {'number': 2, 'enabled': false}), name), 'Jake turned match play off for Round 2.');
+    expect(describeEvent(event('match_decision_set', data: {'number': 2, 'from': 'drop', 'to': 'halve'}), name), 'Jake decided an unfinished match part in Round 2: point split.');
+    expect(describeEvent(event('match_decision_set', data: {'number': 2, 'from': null, 'to': 'leader'}), name), 'Jake decided an unfinished match part in Round 2: point to the leader.');
+    expect(describeEvent(event('match_settings_changed', data: {'number': 2, 'from': {'enabled': true}, 'to': {'enabled': false}}), name), 'Jake turned match play off for Round 2.');
+    expect(describeEvent(event('match_settings_changed', data: {'number': 2, 'from': {'enabled': false}, 'to': {'enabled': true}}), name), 'Jake set match play for Round 2.');
   });
 
   test('every event type reads as a sentence, never a raw type name', () {

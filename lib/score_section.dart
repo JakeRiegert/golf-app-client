@@ -308,6 +308,7 @@ class _RoundScoringState extends State<_RoundScoring> {
                         onDraft: (n) => setState(() => _draft['$playerId|$hole'] = n),
                         onSave: (n) => _save(playerId, group.id, hole, n, 'played'),
                         onPickup: () => _save(playerId, group.id, hole, _maxOf(hole), 'pickup'),
+                        locked: widget.round['status'] == 'finalized' && !widget.isAdmin,
                       ),
                     Row(
                       children: [
@@ -340,7 +341,7 @@ class _RoundScoringState extends State<_RoundScoring> {
                       RoundEndPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round),
                     ],
                     const Divider(height: 32),
-                    _Scoreboard(ids: allIds, latest: latest, holes: holes, pars: _pars ?? [for (var i = 0; i < 18; i++) 4], myId: widget.uid),
+                    _Scoreboard(ids: allIds, latest: latest, holes: holes, pars: _pars ?? [for (var i = 0; i < 18; i++) 4], myId: widget.uid, ended: widget.round['status'] == 'finalized'),
                   ],
                 );
               },
@@ -443,6 +444,7 @@ class _PlayerEntry extends StatelessWidget {
     required this.onDraft,
     required this.onSave,
     required this.onPickup,
+    required this.locked,
   });
 
   final String playerId;
@@ -457,6 +459,8 @@ class _PlayerEntry extends StatelessWidget {
   final ValueChanged<int> onDraft;
   final ValueChanged<int> onSave;
   final VoidCallback onPickup;
+  // The round has ended and this person is not an organizer: the card is read-only.
+  final bool locked;
 
   @override
   Widget build(BuildContext context) {
@@ -492,7 +496,7 @@ class _PlayerEntry extends StatelessWidget {
               children: [
                 IconButton.filledTonal(
                   iconSize: 28,
-                  onPressed: value > 1 ? () => onDraft(value - 1) : null,
+                  onPressed: !locked && value > 1 ? () => onDraft(value - 1) : null,
                   icon: const Icon(Icons.remove),
                 ),
                 SizedBox(
@@ -501,7 +505,7 @@ class _PlayerEntry extends StatelessWidget {
                 ),
                 IconButton.filledTonal(
                   iconSize: 28,
-                  onPressed: value < maxStrokes ? () => onDraft(value + 1) : null,
+                  onPressed: !locked && value < maxStrokes ? () => onDraft(value + 1) : null,
                   icon: const Icon(Icons.add),
                 ),
               ],
@@ -511,13 +515,13 @@ class _PlayerEntry extends StatelessWidget {
               children: [
                 Expanded(
                   child: FilledButton(
-                    onPressed: over || unchanged ? null : () => onSave(value),
+                    onPressed: locked || over || unchanged ? null : () => onSave(value),
                     child: Text(saved == null ? 'Save $value' : 'Change to $value'),
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton(
-                  onPressed: noPickups || (saved?.isPickup ?? false) ? null : onPickup,
+                  onPressed: locked || noPickups || (saved?.isPickup ?? false) ? null : onPickup,
                   child: Text(noPickups ? 'No pickups' : 'Pickup ($max)'),
                 ),
               ],
@@ -544,7 +548,9 @@ class _PlayerEntry extends StatelessWidget {
 
 // Everyone in the round: thru, total, to par, and a hole-by-hole grid. A pickup shows with a star.
 class _Scoreboard extends StatelessWidget {
-  const _Scoreboard({required this.ids, required this.latest, required this.holes, required this.pars, required this.myId});
+  const _Scoreboard({required this.ids, required this.latest, required this.holes, required this.pars, required this.myId, required this.ended});
+
+  final bool ended;
 
   final List<String> ids;
   final Map<String, Map<int, ScoreRow>> latest;
@@ -576,7 +582,7 @@ class _Scoreboard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Scoreboard', style: theme.textTheme.titleLarge),
-            Text('Gross strokes, live. * = pickup, recorded as the round maximum.', style: theme.textTheme.bodySmall),
+            Text('Gross strokes${ended ? '' : ', live'}. * = pickup, recorded as the round maximum.', style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
             if (names == null)
               const LinearProgressIndicator()

@@ -119,8 +119,10 @@ class _SetupDialogState extends State<_SetupDialog> {
               selected: {_net},
               onSelectionChanged: (v) => setState(() => _net = v.first),
             ),
-            const SizedBox(height: 4),
-            const Text('Everyone plays off the lowest handicap in their match.'),
+            if (_net) ...[
+              const SizedBox(height: 4),
+              const Text('Everyone plays off the lowest handicap in their match.'),
+            ],
             const SizedBox(height: 12),
             const Text('Points'),
             SegmentedButton<bool>(
