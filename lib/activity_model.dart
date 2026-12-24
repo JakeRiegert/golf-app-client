@@ -4,6 +4,7 @@
 
 import 'match_model.dart' show decisionShort;
 import 'skins_model.dart';
+import 'team_model.dart' show potPlacesText;
 
 const List<String> feedCategories = ['essentials', 'changes', 'roster', 'scoring', 'moments'];
 
@@ -194,6 +195,14 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
       return '$actor set match play for $round.';
     case 'team_competition_changed':
       return '$actor turned the team competition ${e.data['enabled'] == true ? 'on' : 'off'}.';
+    case 'team_pot_changed':
+      final potTo = e.data['to'];
+      final places = potTo is Map && potTo['places'] is List ? [for (final p in potTo['places'] as List) p as num] : <num>[100];
+      return '$actor set the team pot to ${potPlacesText(places)}, ${potTo is Map && potTo['tie'] == 'tiebreak' ? 'ties for first settled by a tiebreaker' : 'ties split'}.';
+    case 'team_pot_tiebreak_set':
+      final note = e.data['note'];
+      if (e.data['teamId'] == null) return '$actor took back the team pot tiebreaker result.';
+      return '$actor named ${e.data['teamName'] ?? 'a team'} the winner of the team pot tiebreaker${note is String && note.isNotEmpty ? ' ($note)' : ''}.';
     case 'round_team_points_changed':
       final to = e.data['to'];
       final source = to is Map ? to['source'] : null;

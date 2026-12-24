@@ -11,7 +11,7 @@ const types = [
   'round_cancelled', 'score_corrected', 'playing_handicap_changed', 'card_incomplete', 'card_marked_incomplete',
   'late_score_added', 'own_score_corrected', 'skins_settings_changed', 'skins_entry_set', 'skins_answer_voided',
   'skins_payment_received', 'skins_payment_undone', 'skins_money_visibility_changed', 'skins_plan_changed', 'group_skins_moved',
-  'match_settings_changed', 'hole_conceded', 'concession_undone', 'match_decision_set', 'team_competition_changed', 'round_team_points_changed',
+  'match_settings_changed', 'hole_conceded', 'concession_undone', 'match_decision_set', 'team_competition_changed', 'round_team_points_changed', 'team_pot_changed', 'team_pot_tiebreak_set',
 ];
 
 String name(String id) => const {'jake': 'Jake', 'sam': 'Sam', 'alex': 'Alex'}[id] ?? id;
@@ -20,6 +20,13 @@ FeedEvent event(String type, {String? actor = 'jake', String? target, Map<String
     FeedEvent.fromMap('e-$type', {'type': type, 'actorId': actor, 'targetPlayerId': target, 'changes': changes, 'data': data, 'at': at});
 
 void main() {
+  test('team pot events read as sentences', () {
+    expect(describeEvent(event('team_pot_changed', data: {'to': {'places': [70, 30], 'tie': 'tiebreak'}}), name), 'Jake set the team pot to 70% / 30%, ties for first settled by a tiebreaker.');
+    expect(describeEvent(event('team_pot_changed', data: {'to': {'places': [100], 'tie': 'split'}}), name), 'Jake set the team pot to winner takes all, ties split.');
+    expect(describeEvent(event('team_pot_tiebreak_set', data: {'teamId': 'A', 'teamName': 'Aces', 'note': 'Longest putt made'}), name), 'Jake named Aces the winner of the team pot tiebreaker (Longest putt made).');
+    expect(describeEvent(event('team_pot_tiebreak_set', data: {'teamId': null}), name), 'Jake took back the team pot tiebreaker result.');
+  });
+
   test('team competition events read as sentences', () {
     expect(describeEvent(event('team_competition_changed', data: {'enabled': true}), name), 'Jake turned the team competition on.');
     expect(describeEvent(event('team_competition_changed', data: {'enabled': false}), name), 'Jake turned the team competition off.');

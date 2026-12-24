@@ -52,7 +52,7 @@ class TournamentOverview extends StatelessWidget {
                 _Line('Status', started ? 'Started (players can no longer change their team or handicap)' : 'Not started (players can still pick their team and handicap)'),
                 _Line('Who can watch', data['visibility'] == 'public' ? 'Public: anyone signed in' : 'Private: members only'),
                 if (dates.isNotEmpty) _Line('Dates', dates),
-                if (data['wagerPotAmount'] is num) _Line('Team pot', '\$${data['wagerPotAmount']}'),
+                if (data['wagerPotAmount'] is num) _Line('Team pot entry', '\$${data['wagerPotAmount']} each (locks when the first round starts)'),
                 if (!watching && data['visibility'] == 'public')
                   Row(
                     children: [
@@ -115,7 +115,7 @@ class TournamentOverview extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        TeamScoreboard(tournamentId: tournamentId, isAdmin: isAdmin && !watching),
+        TeamScoreboard(tournamentId: tournamentId, isAdmin: isAdmin && !watching, entryDollars: data['wagerPotAmount'] as num?, spectator: watching),
         // Shows itself once a round has scores; spectators of a public tournament see it too.
         const SizedBox(height: 12),
         TournamentLeaderboardPanel(tournamentId: tournamentId, myId: uid),
@@ -372,7 +372,7 @@ class EditTournamentDialogState extends State<EditTournamentDialog> {
                   decimal: true,
                 ),
                 decoration: InputDecoration(
-                  labelText: 'Team wager pot (optional)',
+                  labelText: 'Team pot entry per player, in dollars (optional)',
                   errorText: _potError,
                 ),
                 onChanged: (_) {

@@ -9,6 +9,7 @@ Map<String, dynamic> doc(List<List<Object>> teams, {bool provisional = true, boo
 };
 
 void main() {
+  potTests();
   group('the scoreboard', () {
     test('is off without a document, or when switched off', () {
       expect(teamBoardOf(null).enabled, false);
@@ -76,6 +77,55 @@ void main() {
       expect(roundTotalsLine(totals, order), 'Aces 2, Birdies 1');
       expect(roundTotalsLine(totals, order, projected: true), 'Aces 2, Birdies 1½');
       expect(roundTotalsLine(null, order), '');
+    });
+  });
+}
+
+void potTests() {
+  group('the team pot', () {
+    test('reads and writes the split', () {
+      expect(potPlacesText([100]), 'winner takes all');
+      expect(potPlacesText([70, 30]), '70% / 30%');
+      expect(parsePotPlaces('70, 30'), [70, 30]);
+      expect(parsePotPlaces('50/30/20'), [50, 30, 20]);
+      expect(parsePotPlaces('100'), [100]);
+      expect([parsePotPlaces('60, 30'), parsePotPlaces('30, 70'), parsePotPlaces('50.5, 49.5'), parsePotPlaces('')], everyElement(isNull));
+    });
+    test('describes the pot and who is paid', () {
+      final p = potViewOf({
+        'entryCents': 2000,
+        'potCents': 8000,
+        'playerCount': 4,
+        'final': false,
+        'places': [100],
+        'tie': 'split',
+        'teams': [
+          {'teamId': 'A', 'rank': 1, 'tied': false, 'shareCents': 8000},
+          {'teamId': 'B', 'rank': 2, 'tied': false, 'shareCents': 0},
+        ],
+        'nets': {'a1': 2000},
+      })!;
+      expect(potHeadline(p), r'Pot $80 from 4 players ($20 each), winner takes all. If it ended now.');
+      expect(potShareLines(p, {'A': 'Aces', 'B': 'Birdies'}), [r'Aces take $80']);
+    });
+    test('says when teams tie, wait for a tiebreaker, or get everything back', () {
+      final tied = potViewOf({
+        'entryCents': 1000,
+        'potCents': 3000,
+        'playerCount': 3,
+        'final': true,
+        'places': [70, 30],
+        'pending': true,
+        'tie': 'tiebreak',
+        'teams': [
+          {'teamId': 'A', 'rank': 1, 'tied': true, 'shareCents': 1500},
+          {'teamId': 'B', 'rank': 1, 'tied': true, 'shareCents': 1500},
+          {'teamId': 'C', 'rank': 3, 'tied': false, 'shareCents': 0},
+        ],
+      })!;
+      expect(potShareLines(tied, {'A': 'Aces', 'B': 'Birdies'}), [r'Aces and Birdies share $30 (tied)', 'Waiting for the tiebreaker: the organizer names the winner of the tie for first.']);
+      expect(potShareLines(potViewOf({'returned': true})!, {}), ['Nobody has team points, so every entry goes back.']);
+      expect(potViewOf(null), isNull);
     });
   });
 }

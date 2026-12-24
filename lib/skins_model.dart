@@ -79,6 +79,7 @@ bool groupHasScores(Iterable<Map<String, dynamic>> cards) {
 
 /// One round on the money board: "Round 2: pot $40 · live", with the pots of the groups' own games when there are any.
 String roundMoneyLine(Map<String, dynamic> r) {
+  if (r['kind'] == 'teamPot') return 'Team pot: pot ${money(r['potCents'] as num?)} · ${r['status'] == 'finalized' ? 'final' : 'still to finish'}';
   final status = '${r['status']}${r['status'] == 'cancelled' ? ', entries returned' : ''}';
   final groups = (r['groupGames'] as num?)?.toInt() ?? 0;
   final field = r['potCents'] as num?;

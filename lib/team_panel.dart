@@ -25,10 +25,13 @@ Color? _colorOf(String? hex) {
 // ---- the tournament scoreboard, and the switch ------------------------------------------------------------------------
 
 class TeamScoreboard extends StatefulWidget {
-  const TeamScoreboard({super.key, required this.tournamentId, required this.isAdmin});
+  const TeamScoreboard({super.key, required this.tournamentId, required this.isAdmin, this.entryDollars, this.spectator = false});
 
   final String tournamentId;
   final bool isAdmin;
+  // The team pot entry per player (the tournament's Team pot field), in dollars; null when there is no pot.
+  final num? entryDollars;
+  final bool spectator;
 
   @override
   State<TeamScoreboard> createState() => _TeamScoreboardState();
@@ -92,6 +95,7 @@ class _TeamScoreboardState extends State<TeamScoreboard> {
                       padding: const EdgeInsets.only(top: 6),
                       child: Text('Set where each round\'s points come from in its Team points box (Rounds tab).', style: theme.textTheme.bodySmall),
                     ),
+                  if (!widget.spectator) TeamPotSection(tournamentId: widget.tournamentId, isAdmin: widget.isAdmin, entryDollars: widget.entryDollars, board: board),
                 ],
               ],
             ),
@@ -363,4 +367,222 @@ class _RoundTeamsBoardState extends State<RoundTeamsBoard> {
       ),
     ];
   }
+}
+
+// ---- the team pot ------------------------------------------------------------------------------------------------------
+
+// What the pot is, who would be paid, and (for the organizer) how it pays and the tiebreaker. The server builds the result
+// (functions/src/teamPot.ts); roster members and organizers can read it, spectators cannot (it is money).
+class TeamPotSection extends StatefulWidget {
+  const TeamPotSection({super.key, required this.tournamentId, required this.isAdmin, required this.entryDollars, required this.board});
+
+  final String tournamentId;
+  final bool isAdmin;
+  final num? entryDollars;
+  final TeamBoard board;
+
+  @override
+  State<TeamPotSection> createState() => _TeamPotSectionState();
+}
+
+class _TeamPotSectionState extends State<TeamPotSection> {
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _pot = FirebaseFirestore.instance
+      .collection('tournaments')
+      .doc(widget.tournamentId)
+      .collection('teamPot')
+      .doc('current')
+      .snapshots();
+  bool _busy = false;
+
+  Future<void> _call(String name, Map<String, Object?> data, String done) async {
+    setState(() => _busy = true);
+    try {
+      await sendCall(context, name, {'tournamentId': widget.tournamentId, ...data}, done: done);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _editSplit(PotView? pot) async {
+    final values = await showDialog<Map<String, Object?>>(
+      context: context,
+      builder: (_) => _PotSplitDialog(places: pot?.places ?? const [100], tiebreak: pot?.tie == 'tiebreak'),
+    );
+    if (values != null && mounted) await _call('setTeamPot', values, 'Team pot saved.');
+  }
+
+  Future<void> _nameWinner(PotView pot) async {
+    final values = await showDialog<Map<String, Object?>>(
+      context: context,
+      builder: (_) => _TiebreakDialog(teams: widget.board.rows, current: pot.tiebreakTeamId, note: pot.tiebreakNote),
+    );
+    if (values != null && mounted) await _call('setTeamPotTiebreak', values, 'Tiebreaker saved.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final entry = widget.entryDollars;
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _pot,
+      builder: (context, snapshot) {
+        final pot = potViewOf(snapshot.data?.data());
+        if (entry == null || entry <= 0) {
+          if (!widget.isAdmin) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text('No team pot. To play for one, set a Team pot entry per player in Edit (below). It locks when the first round starts.', style: theme.textTheme.bodySmall),
+          );
+        }
+        final names = {for (final r in widget.board.rows) r.teamId: r.name};
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Divider(),
+              Text('Team pot', style: theme.textTheme.titleMedium),
+              if (pot == null || pot.potCents == 0)
+                Text('\$$entry each, ${potPlacesText(pot?.places ?? const [100])}. Players are in once they have a score. Nobody is in yet.', style: theme.textTheme.bodySmall)
+              else ...[
+                Text(potHeadline(pot), style: theme.textTheme.bodySmall),
+                for (final line in potShareLines(pot, names)) Text(line),
+                if (pot.tie == 'tiebreak' && pot.tiebreakTeamId != null)
+                  Text('Tiebreaker won by ${names[pot.tiebreakTeamId] ?? 'a team'}${pot.tiebreakNote == null ? '' : ' (${pot.tiebreakNote})'}.', style: theme.textTheme.bodySmall),
+              ],
+              if (widget.isAdmin)
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    TextButton.icon(onPressed: _busy ? null : () => _editSplit(pot), icon: const Icon(Icons.pie_chart_outline), label: const Text('How the pot pays')),
+                    if (pot != null && pot.tie == 'tiebreak')
+                      TextButton.icon(onPressed: _busy ? null : () => _nameWinner(pot), icon: const Icon(Icons.emoji_events_outlined), label: Text(pot.tiebreakTeamId == null ? 'Name the tiebreaker winner' : 'Change the tiebreaker winner')),
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PotSplitDialog extends StatefulWidget {
+  const _PotSplitDialog({required this.places, required this.tiebreak});
+
+  final List<num> places;
+  final bool tiebreak;
+
+  @override
+  State<_PotSplitDialog> createState() => _PotSplitDialogState();
+}
+
+class _PotSplitDialogState extends State<_PotSplitDialog> {
+  late final TextEditingController _places = TextEditingController(text: widget.places.map((p) => '${p.round()}').join(', '));
+  late bool _tiebreak = widget.tiebreak;
+  String? _error;
+
+  @override
+  void dispose() {
+    _places.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('How the team pot pays'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _places,
+            decoration: InputDecoration(
+              labelText: 'Percent for 1st, 2nd, 3rd place',
+              helperText: '"100" is winner takes all. "70, 30" pays two places. Must add up to 100. Locks when the first round starts.',
+              errorText: _error,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text('If teams tie for first'),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [ButtonSegment(value: false, label: Text('Split the money')), ButtonSegment(value: true, label: Text('Tiebreaker'))],
+            selected: {_tiebreak},
+            onSelectionChanged: (v) => setState(() => _tiebreak = v.first),
+          ),
+          Text(
+            _tiebreak
+                ? 'At the end you name the team that won a tiebreaker (longest putt made, say) and it takes first place.'
+                : 'The tied teams share the money of the places they span.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => popDialog(context), child: const Text('Cancel')),
+      FilledButton(
+        onPressed: () {
+          final places = parsePotPlaces(_places.text);
+          if (places == null) {
+            setState(() => _error = 'Whole percents adding up to 100, highest first.');
+            return;
+          }
+          popDialog(context, <String, Object?>{'places': places, 'tie': _tiebreak ? 'tiebreak' : 'split'});
+        },
+        child: const Text('Save'),
+      ),
+    ],
+  );
+}
+
+class _TiebreakDialog extends StatefulWidget {
+  const _TiebreakDialog({required this.teams, required this.current, required this.note});
+
+  final List<TeamRow> teams;
+  final String? current;
+  final String? note;
+
+  @override
+  State<_TiebreakDialog> createState() => _TiebreakDialogState();
+}
+
+class _TiebreakDialogState extends State<_TiebreakDialog> {
+  late String? _team = widget.current ?? (widget.teams.isEmpty ? null : widget.teams.first.teamId);
+  late final TextEditingController _note = TextEditingController(text: widget.note ?? '');
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Who won the tiebreaker?'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _team,
+            decoration: const InputDecoration(labelText: 'Winning team'),
+            items: [for (final t in widget.teams) DropdownMenuItem(value: t.teamId, child: Text(t.name))],
+            onChanged: (v) => setState(() => _team = v),
+          ),
+          TextField(controller: _note, maxLength: 120, decoration: const InputDecoration(labelText: 'What decided it (optional)', hintText: 'Longest putt made')),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => popDialog(context), child: const Text('Cancel')),
+      if (widget.current != null) TextButton(onPressed: () => popDialog(context, <String, Object?>{'teamId': null}), child: const Text('Take it back')),
+      FilledButton(
+        onPressed: _team == null ? null : () => popDialog(context, <String, Object?>{'teamId': _team, 'note': _note.text.trim().isEmpty ? null : _note.text.trim()}),
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }

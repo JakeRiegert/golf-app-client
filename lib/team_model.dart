@@ -159,3 +159,111 @@ String roundTotalsLine(Map<String, dynamic>? totals, List<TeamRow> order, {bool 
 
 /// "(→ 1½)" when a team's projected points differ from what is settled.
 String projectedNote(TeamRow row) => row.projected == row.points ? '' : ' (heading for ${pointsText(row.projected)})';
+
+// ---- the team pot ------------------------------------------------------------------------------------------------------
+
+/// "70% / 30%" for places paying 70 and 30 percent; "winner takes all" for [100].
+String potPlacesText(List<num> places) => places.length <= 1 ? 'winner takes all' : places.map((p) => '${p.round()}%').join(' / ');
+
+/// The percents typed as "70, 30" or "70/30": whole numbers adding to 100, highest first, 1 to 8 of them. Null otherwise.
+List<int>? parsePotPlaces(String text) {
+  final parts = text.replaceAll('%', '').split(RegExp(r'[,\s/]+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty || parts.length > 8) return null;
+  final out = <int>[];
+  for (final p in parts) {
+    final v = int.tryParse(p);
+    if (v == null || v < 0 || v > 100) return null;
+    if (out.isNotEmpty && v > out.last) return null;
+    out.add(v);
+  }
+  return out.fold<int>(0, (a, b) => a + b) == 100 ? out : null;
+}
+
+class PotShare {
+  const PotShare({required this.teamId, required this.rank, required this.tied, required this.shareCents});
+
+  final String teamId;
+  final int rank;
+  final bool tied;
+  final int shareCents;
+}
+
+class PotView {
+  const PotView({
+    required this.entryCents,
+    required this.potCents,
+    required this.playerCount,
+    required this.isFinal,
+    required this.pending,
+    required this.returned,
+    required this.tie,
+    required this.tiebreakTeamId,
+    required this.tiebreakNote,
+    required this.places,
+    required this.shares,
+    required this.nets,
+  });
+
+  final int entryCents;
+  final int potCents;
+  final int playerCount;
+  final bool isFinal;
+  final bool pending;
+  final bool returned;
+  final String tie;
+  final String? tiebreakTeamId;
+  final String? tiebreakNote;
+  final List<num> places;
+  final List<PotShare> shares;
+  final Map<String, int> nets;
+}
+
+PotView? potViewOf(Map<String, dynamic>? doc) {
+  if (doc == null) return null;
+  int n(Object? v) => v is num ? v.round() : 0;
+  final tb = doc['tiebreak'];
+  return PotView(
+    entryCents: n(doc['entryCents']),
+    potCents: n(doc['potCents']),
+    playerCount: n(doc['playerCount']),
+    isFinal: doc['final'] == true,
+    pending: doc['pending'] == true,
+    returned: doc['returned'] == true,
+    tie: doc['tie'] == 'tiebreak' ? 'tiebreak' : 'split',
+    tiebreakTeamId: tb is Map ? tb['teamId'] as String? : null,
+    tiebreakNote: tb is Map ? tb['note'] as String? : null,
+    places: doc['places'] is List && (doc['places'] as List).isNotEmpty ? [for (final p in doc['places'] as List) p as num] : const [100],
+    shares: [
+      for (final t in (doc['teams'] as List?) ?? const [])
+        PotShare(teamId: '${(t as Map)['teamId']}', rank: n(t['rank']), tied: t['tied'] == true, shareCents: n(t['shareCents'])),
+    ],
+    nets: {for (final e in ((doc['nets'] as Map?) ?? const {}).entries) '${e.key}': n(e.value)},
+  );
+}
+
+String _cents(int c) => c % 100 == 0 ? '\$${c ~/ 100}' : '\$${(c / 100).toStringAsFixed(2)}';
+
+/// The headline of the pot: "Pot $80 from 4 players ($20 each), winner takes all. If it ended now."
+String potHeadline(PotView p) =>
+    'Pot ${_cents(p.potCents)} from ${p.playerCount} ${p.playerCount == 1 ? 'player' : 'players'} (${_cents(p.entryCents)} each), ${potPlacesText(p.places)}. ${p.isFinal ? 'Final.' : 'If it ended now.'}';
+
+/// One line per place that is paid: "Aces take $80", "Aces and Birdies share $80 (tied)". Teams paid nothing are left out.
+List<String> potShareLines(PotView p, Map<String, String> names) {
+  if (p.returned) return ['Nobody has team points, so every entry goes back.'];
+  final lines = <String>[];
+  final byRank = <int, List<PotShare>>{};
+  for (final s in p.shares.where((s) => s.shareCents > 0)) {
+    byRank.putIfAbsent(s.rank, () => []).add(s);
+  }
+  for (final rank in byRank.keys.toList()..sort()) {
+    final group = byRank[rank]!;
+    final label = group.map((s) => names[s.teamId] ?? s.teamId).join(' and ');
+    if (group.length == 1) {
+      lines.add('$label take ${_cents(group.first.shareCents)}');
+    } else {
+      lines.add('$label share ${_cents(group.fold<int>(0, (a, s) => a + s.shareCents))} (tied)');
+    }
+  }
+  if (p.pending) lines.add('Waiting for the tiebreaker: the organizer names the winner of the tie for first.');
+  return lines;
+}

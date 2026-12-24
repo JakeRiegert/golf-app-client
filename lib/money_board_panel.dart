@@ -93,8 +93,8 @@ class _MoneyBoardPanelState extends State<MoneyBoardPanel> {
                 Text('Skins money', style: theme.textTheme.titleMedium),
                 Text(
                   isFinal
-                      ? 'Final: every skins round has ended. Everything is settled once, here.'
-                      : 'Running totals. $open skins ${open == 1 ? 'round is' : 'rounds are'} still to finish, so these can change.',
+                      ? 'Final: every round has ended. Everything is settled once, here.'
+                      : 'Running totals. $open ${open == 1 ? 'part is' : 'parts are'} still to finish (skins rounds and the team pot), so these can change.',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 8),

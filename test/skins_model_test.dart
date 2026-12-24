@@ -105,6 +105,8 @@ void main() {
 
     test("shows a round's pot and the pots of its groups' own games on the money board", () {
       expect(roundMoneyLine({'number': 1, 'potCents': 4000, 'status': 'live'}), r'Round 1: pot $40 · live');
+      expect(roundMoneyLine({'kind': 'teamPot', 'potCents': 8000, 'status': 'live'}), r'Team pot: pot $80 · still to finish');
+      expect(roundMoneyLine({'kind': 'teamPot', 'potCents': 8000, 'status': 'finalized'}), r'Team pot: pot $80 · final');
       expect(roundMoneyLine({'number': 2, 'potCents': 0, 'status': 'cancelled'}), r'Round 2: pot $0 · cancelled, entries returned');
       expect(roundMoneyLine({'number': 1, 'entryCents': 1000, 'potCents': 4000, 'groupPotCents': 1000, 'groupGames': 1, 'status': 'live'}),
           r'Round 1: pot $40, group game $10 · live');
