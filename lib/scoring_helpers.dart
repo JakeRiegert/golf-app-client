@@ -100,13 +100,16 @@ List<int> holesOfRound(int firstHole, int holesPlanned, List<int> skipped) => [
 const int maxStrokes = 30;
 
 /// The most a played score on a hole can be, from the round's maximum-score setting and the hole's par: double
-/// par by default, par + 2 for "double bogey", a fixed number, or only the app-wide cap for "none". The server
+/// par, par + 2 for "double bogey", a fixed number, or only the app-wide cap for "none". The net double bogey
+/// maximum (the default for new rounds) depends on the handicap strokes each player gets on the hole, which only
+/// the server works out, so here it is the app-wide cap and the server turns away anything over. The server
 /// does the same sum and is the authority; this only lets the screen say so before a score is sent.
 int maxScoreFor(String mode, int? fixedValue, int par) {
   final raw = switch (mode) {
     'doubleBogey' => par + 2,
     'fixed' => fixedValue ?? maxStrokes,
     'none' => maxStrokes,
+    'netDoubleBogey' => maxStrokes,
     _ => par * 2,
   };
   return raw > maxStrokes ? maxStrokes : raw;

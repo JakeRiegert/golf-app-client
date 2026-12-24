@@ -17,6 +17,8 @@ import 'dialog_utils.dart';
 import 'round_planning.dart';
 import 'skins_model.dart' show openChooseRounds;
 import 'skins_panel.dart';
+import 'stableford_model.dart';
+import 'stableford_panel.dart';
 import 'team_panel.dart';
 
 // The Rounds page of a tournament (debug harness): a live list of its rounds, each with its groups,
@@ -592,6 +594,14 @@ class _RoundCardState extends State<_RoundCard> {
             ),
             if (matchEnabled(widget.data) ||
                 (widget.canEdit && (status == 'scheduled' || status == 'live')))
+              const Divider(height: 24),
+            StablefordSettingsPanel(
+              tournamentId: widget.tournamentId,
+              roundId: widget.roundId,
+              round: widget.data,
+              canEdit: widget.canEdit,
+            ),
+            if (stablefordOn(widget.data) || (widget.canEdit && (status == 'scheduled' || status == 'live')))
               const Divider(height: 24),
             RoundTeamPointsPanel(
               tournamentId: widget.tournamentId,

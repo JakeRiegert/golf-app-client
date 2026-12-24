@@ -9,6 +9,7 @@ import 'dialog_utils.dart';
 import 'input_parsing.dart';
 import 'share_helper.dart';
 import 'team_panel.dart';
+import 'stableford_panel.dart';
 import 'tournament_leaderboard_panel.dart';
 import 'watch_link.dart';
 
@@ -119,6 +120,7 @@ class TournamentOverview extends StatelessWidget {
         // Shows itself once a round has scores; spectators of a public tournament see it too.
         const SizedBox(height: 12),
         TournamentLeaderboardPanel(tournamentId: tournamentId, myId: uid),
+        TournamentStablefordPanel(tournamentId: tournamentId, myId: uid),
         const SizedBox(height: 12),
         ActivityFeed(tournamentId: tournamentId, uid: uid, isAdmin: isAdmin),
         if (isAdmin) ...[

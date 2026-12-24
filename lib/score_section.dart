@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'dialog_utils.dart';
 import 'leaderboard_panel.dart';
+import 'stableford_panel.dart';
 import 'match_model.dart' show matchEnabled;
 import 'match_panel.dart';
 import 'team_panel.dart';
@@ -284,6 +285,8 @@ class _RoundScoringState extends State<_RoundScoring> {
                       par: _parOf(hole),
                       note: _maxMode == 'none'
                           ? 'No maximum in this round: enter every real stroke.'
+                          : _maxMode == 'netDoubleBogey'
+                          ? 'Maximum: net double bogey (par + 2 + your handicap strokes on this hole, par + 5 with no handicap). Pick up when you reach it and the app records it.'
                           : 'Most you can score here: ${_maxOf(hole)}. Pickup records exactly ${_maxOf(hole)}.',
                       done: {for (final h in holes) h: groupIds.every((p) => latest[p]?[h] != null)},
                       onPick: (h) => setState(() => _hole = h),
@@ -308,7 +311,7 @@ class _RoundScoringState extends State<_RoundScoring> {
                         submissionState: _stateOf(subs, playerId, hole, latest[playerId]?[hole]),
                         onDraft: (n) => setState(() => _draft['$playerId|$hole'] = n),
                         onSave: (n) => _save(playerId, group.id, hole, n, 'played'),
-                        onPickup: () => _save(playerId, group.id, hole, _maxOf(hole), 'pickup'),
+                        onPickup: () => _save(playerId, group.id, hole, _maxMode == 'netDoubleBogey' ? _parOf(hole) + 2 : _maxOf(hole), 'pickup'),
                         locked: widget.round['status'] == 'finalized' && !widget.isAdmin,
                       ),
                     Row(
@@ -333,6 +336,7 @@ class _RoundScoringState extends State<_RoundScoring> {
                       ),
                     const Divider(height: 32),
                     LeaderboardPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
+                    RoundStablefordPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
                     if (matchEnabled(widget.round)) ...[
                       const Divider(height: 32),
                       MatchBoard(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, uid: widget.uid, isAdmin: widget.isAdmin),
