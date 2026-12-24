@@ -3,7 +3,10 @@
 
 /// What the organizer set for a round (the round document's `match` field).
 class MatchSetup {
-  const MatchSetup({required this.enabled, required this.net, required this.three, required this.front, required this.back, required this.total});
+  const MatchSetup({required this.enabled, required this.net, required this.three, required this.front, required this.back, required this.total, this.stakeCents = 0});
+
+  // What each player puts on every point of every settled part, in cents; 0 means no money.
+  final int stakeCents;
 
   final bool enabled;
   final bool net;
@@ -26,6 +29,7 @@ MatchSetup matchSetupOf(Map<String, dynamic>? round) {
     front: value(values['front']),
     back: value(values['back']),
     total: value(values['total']),
+    stakeCents: m['stakeCents'] is num ? (m['stakeCents'] as num).round() : 0,
   );
 }
 
@@ -40,8 +44,25 @@ String pointsText(num points) {
   return points.toString();
 }
 
-/// "Net · front, back and whole round, 1 point each".
+/// "\$5" or "\$2.50" for an amount in cents.
+String stakeText(int cents) => cents % 100 == 0 ? '\$${cents ~/ 100}' : '\$${(cents / 100).toStringAsFixed(2)}';
+
+/// Dollars typed for the stake as cents: an empty box is 0 (no money), anything else must be 1 cent to \$1000.
+int? parseStakeCents(String text) {
+  final clean = text.trim().replaceFirst('\$', '');
+  if (clean.isEmpty) return 0;
+  if (!RegExp(r'^\d{1,4}(\.\d{1,2})?$').hasMatch(clean)) return null;
+  final cents = (double.parse(clean) * 100).round();
+  return cents >= 1 && cents <= 100000 ? cents : null;
+}
+
+/// "Net · front, back and whole round, 1 point each", then "· \$5 a point from each player" when there is a stake.
 String setupLine(MatchSetup s) {
+  final line = _setupLine(s);
+  return s.enabled && s.stakeCents > 0 ? '$line · ${stakeText(s.stakeCents)} a point from each player' : line;
+}
+
+String _setupLine(MatchSetup s) {
   if (!s.enabled) return 'Match play is off.';
   final how = s.net ? 'Net' : 'Gross';
   if (!s.three) return '$how · one point for the match${s.total == 1 ? '' : ' (worth ${pointsText(s.total)})'}';

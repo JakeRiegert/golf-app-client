@@ -35,7 +35,7 @@ class _MatchSettingsPanelState extends State<MatchSettingsPanel> {
   Future<void> _setUp() async {
     final values = await showDialog<Map<String, Object?>>(
       context: context,
-      builder: (_) => _SetupDialog(current: matchSetupOf(widget.round)),
+      builder: (_) => _SetupDialog(current: matchSetupOf(widget.round), stakeLocked: (widget.round['status'] as String?) != 'scheduled'),
     );
     if (values == null || !mounted) return;
     setState(() => _busy = true);
@@ -79,9 +79,11 @@ class _MatchSettingsPanelState extends State<MatchSettingsPanel> {
 }
 
 class _SetupDialog extends StatefulWidget {
-  const _SetupDialog({required this.current});
+  const _SetupDialog({required this.current, required this.stakeLocked});
 
   final MatchSetup current;
+  // The stake cannot change once the round has started.
+  final bool stakeLocked;
 
   @override
   State<_SetupDialog> createState() => _SetupDialogState();
@@ -94,6 +96,14 @@ class _SetupDialogState extends State<_SetupDialog> {
   late double _front = widget.current.front.toDouble();
   late double _back = widget.current.back.toDouble();
   late double _total = widget.current.total.toDouble();
+  late final TextEditingController _stake = TextEditingController(text: widget.current.stakeCents > 0 ? stakeText(widget.current.stakeCents).replaceFirst('\$', '') : '');
+  String? _stakeError;
+
+  @override
+  void dispose() {
+    _stake.dispose();
+    super.dispose();
+  }
 
   Widget _points(String label, double value, ValueChanged<double> onChanged) => DropdownButtonFormField<double>(
     initialValue: _valueChoices.contains(value) ? value : 1,
@@ -139,6 +149,17 @@ class _SetupDialogState extends State<_SetupDialog> {
               const Text('A nine-hole round has only the whole round. A halved part splits its points.'),
             ] else
               _points('Points for the match', _total, (v) => setState(() => _total = v)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _stake,
+              enabled: !widget.stakeLocked,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: 'Stake per player per point, in dollars (optional)',
+                helperText: widget.stakeLocked ? 'Locked: the round has started.' : 'Each point lost costs a player this much, paid to the other side. Locks when the round starts.',
+                errorText: _stakeError,
+              ),
+            ),
           ],
         ],
       ),
@@ -146,14 +167,22 @@ class _SetupDialogState extends State<_SetupDialog> {
     actions: [
       TextButton(onPressed: () => popDialog(context), child: const Text('Cancel')),
       FilledButton(
-        onPressed: () => popDialog(context, <String, Object?>{
-          'enabled': _on,
-          if (_on) ...{
-            'scoring': _net ? 'net' : 'gross',
-            'pointsMode': _three ? 'three' : 'one',
-            'values': {'front': _front, 'back': _back, 'total': _total},
-          },
-        }),
+        onPressed: () {
+          final stake = parseStakeCents(_stake.text);
+          if (_on && !widget.stakeLocked && stake == null) {
+            setState(() => _stakeError = 'An amount from \$0.01 to \$1000, or leave it empty for no money.');
+            return;
+          }
+          popDialog(context, <String, Object?>{
+            'enabled': _on,
+            if (_on) ...{
+              'scoring': _net ? 'net' : 'gross',
+              'pointsMode': _three ? 'three' : 'one',
+              'values': {'front': _front, 'back': _back, 'total': _total},
+              if (!widget.stakeLocked) 'stakeCents': stake,
+            },
+          });
+        },
         child: const Text('Save'),
       ),
     ],
