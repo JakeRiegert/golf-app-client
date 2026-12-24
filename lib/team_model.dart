@@ -16,8 +16,10 @@ class TeamRow {
 
 /// The tournament's team standings document: whether it is on, and the teams in order.
 class TeamBoard {
-  const TeamBoard({required this.enabled, required this.provisional, required this.tied, required this.rows});
+  const TeamBoard({required this.enabled, required this.provisional, required this.tied, required this.rows, this.banner});
 
+  // The latest cup announcement (dormant, won or level) while it still stands: the announcement's own data plus its `kind`.
+  final Map<String, dynamic>? banner;
   final bool enabled;
   final bool provisional;
   final bool tied;
@@ -29,7 +31,10 @@ class TeamBoard {
 TeamBoard teamBoardOf(Map<String, dynamic>? doc) {
   if (doc == null || doc['enabled'] != true) return TeamBoard.off;
   num n(Object? v) => v is num ? v : 0;
+  final cup = doc['cup'];
+  final banner = cup is Map && cup['banner'] is Map ? Map<String, dynamic>.from(cup['banner'] as Map) : null;
   return TeamBoard(
+    banner: banner,
     enabled: true,
     provisional: doc['provisional'] != false,
     tied: doc['tied'] == true,
@@ -266,4 +271,52 @@ List<String> potShareLines(PotView p, Map<String, String> names) {
   }
   if (p.pending) lines.add('Waiting for the tiebreaker: the organizer names the winner of the tie for first.');
   return lines;
+}
+
+// ---- the cup: dormant and won --------------------------------------------------------------------------------------------
+
+/// Every player a cup announcement names (the ones who sealed it, and the ones they beat), so their names can be looked up once.
+Set<String> cupPeople(Map<String, dynamic> data) => {
+  for (final s in (data['sealed'] as List?) ?? const []) ...[
+    if ((s as Map)['playerId'] is String) s['playerId'] as String,
+    for (final id in (s['winnerIds'] as List?) ?? const []) '$id',
+    for (final id in (s['loserIds'] as List?) ?? const []) '$id',
+  ],
+};
+
+String _joinNames(List<String> names) => names.length <= 1 ? names.join() : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+
+/// "Jake sealed it by winning hole 10 (10&8) against Sam", for each part that settled and decided it; empty when none did.
+String sealedText(Map<String, dynamic> data, String Function(String id) name) {
+  final parts = <String>[];
+  for (final raw in (data['sealed'] as List?) ?? const []) {
+    final s = Map<String, dynamic>.from(raw as Map);
+    final who = s['playerId'] is String ? name(s['playerId'] as String) : _joinNames([for (final id in (s['winnerIds'] as List?) ?? const []) name('$id')]);
+    if (who.isEmpty) continue;
+    final losers = _joinNames([for (final id in (s['loserIds'] as List?) ?? const []) name('$id')]);
+    final hole = s['hole'] is num ? ' by winning hole ${(s['hole'] as num).toInt()}' : '';
+    final margin = s['margin'] is String ? ' (${s['margin']})' : '';
+    parts.add('$who sealed it$hole$margin${losers.isEmpty ? '' : ' against $losers'}');
+  }
+  return parts.join('; ');
+}
+
+String _standingsText(Map<String, dynamic> data) {
+  final rows = [for (final r in (data['standings'] as List?) ?? const []) Map<String, dynamic>.from(r as Map)]..sort((a, b) => (b['points'] as num).compareTo(a['points'] as num));
+  return rows.map((r) => '${r['name']} ${pointsText(r['points'] as num)}').join(', ');
+}
+
+/// The announcement as one sentence. [kind] is 'dormant' (the leader cannot lose, a rival can still tie) or 'decided' (won, or finished level).
+String cupLine(String kind, Map<String, dynamic> data, String Function(String id) name) {
+  final leader = data['leaderName'];
+  final standings = _standingsText(data).isEmpty ? '' : ' ${_standingsText(data)}.';
+  final sealed = sealedText(data, name);
+  final tail = sealed.isEmpty ? '' : ' $sealed.';
+  if (kind == 'dormant') {
+    return "$leader can't lose the cup now (a rival can only tie it).$standings$tail";
+  }
+  if (leader == null) {
+    return 'The cup finished level: ${_joinNames([for (final n in (data['tiedNames'] as List?) ?? const []) '$n'])}.$standings$tail';
+  }
+  return '$leader win the cup!$standings$tail';
 }

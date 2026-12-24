@@ -11,7 +11,7 @@ const types = [
   'round_cancelled', 'score_corrected', 'playing_handicap_changed', 'card_incomplete', 'card_marked_incomplete',
   'late_score_added', 'own_score_corrected', 'skins_settings_changed', 'skins_entry_set', 'skins_answer_voided',
   'skins_payment_received', 'skins_payment_undone', 'skins_money_visibility_changed', 'skins_plan_changed', 'group_skins_moved',
-  'match_settings_changed', 'hole_conceded', 'concession_undone', 'match_decision_set', 'team_competition_changed', 'round_team_points_changed', 'team_pot_changed', 'team_pot_tiebreak_set',
+  'match_settings_changed', 'hole_conceded', 'concession_undone', 'match_decision_set', 'team_competition_changed', 'round_team_points_changed', 'team_pot_changed', 'team_pot_tiebreak_set', 'cup_dormant', 'cup_decided',
 ];
 
 String name(String id) => const {'jake': 'Jake', 'sam': 'Sam', 'alex': 'Alex'}[id] ?? id;
@@ -20,6 +20,29 @@ FeedEvent event(String type, {String? actor = 'jake', String? target, Map<String
     FeedEvent.fromMap('e-$type', {'type': type, 'actorId': actor, 'targetPlayerId': target, 'changes': changes, 'data': data, 'at': at});
 
 void main() {
+  test('cup events read as sentences, crediting whoever sealed it', () {
+    final sealed = [
+      {'playerId': 'p1', 'hole': 10, 'margin': '10&8', 'winnerIds': ['p1'], 'loserIds': ['p2']},
+    ];
+    final standings = [
+      {'teamId': 'A', 'name': 'Aces', 'points': 1},
+      {'teamId': 'B', 'name': 'Birdies', 'points': 0},
+    ];
+    expect(
+      describeEvent(event('cup_dormant', data: {'leaderName': 'Aces', 'standings': standings, 'sealed': sealed}), name),
+      "Aces can't lose the cup now (a rival can only tie it). Aces 1, Birdies 0. p1 sealed it by winning hole 10 (10&8) against p2.",
+    );
+    expect(
+      describeEvent(event('cup_decided', data: {'leaderName': 'Aces', 'standings': standings, 'sealed': sealed}), name),
+      'Aces win the cup! Aces 1, Birdies 0. p1 sealed it by winning hole 10 (10&8) against p2.',
+    );
+    expect(
+      describeEvent(event('cup_decided', data: {'leaderName': null, 'tiedNames': ['Aces', 'Birdies'], 'standings': standings, 'sealed': []}), name),
+      'The cup finished level: Aces and Birdies. Aces 1, Birdies 0.',
+    );
+    expect(event('cup_decided', data: {'sealed': sealed}).people(), containsAll(['p1', 'p2']));
+  });
+
   test('team pot events read as sentences', () {
     expect(describeEvent(event('team_pot_changed', data: {'to': {'places': [70, 30], 'tie': 'tiebreak'}}), name), 'Jake set the team pot to 70% / 30%, ties for first settled by a tiebreaker.');
     expect(describeEvent(event('team_pot_changed', data: {'to': {'places': [100], 'tie': 'split'}}), name), 'Jake set the team pot to winner takes all, ties split.');

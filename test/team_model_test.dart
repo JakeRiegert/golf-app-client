@@ -9,6 +9,7 @@ Map<String, dynamic> doc(List<List<Object>> teams, {bool provisional = true, boo
 };
 
 void main() {
+  cupTests();
   potTests();
   group('the scoreboard', () {
     test('is off without a document, or when switched off', () {
@@ -127,5 +128,33 @@ void potTests() {
       expect(potShareLines(potViewOf({'returned': true})!, {}), ['Nobody has team points, so every entry goes back.']);
       expect(potViewOf(null), isNull);
     });
+  });
+}
+
+void cupTests() {
+  test('the scoreboard carries the cup announcement while it stands', () {
+    final banner = {'kind': 'decided', 'leaderName': 'Aces', 'standings': [], 'sealed': []};
+    expect(teamBoardOf({'enabled': true, 'teams': [], 'cup': {'state': 'won', 'banner': banner}}).banner?['kind'], 'decided');
+    expect(teamBoardOf({'enabled': true, 'teams': [], 'cup': {'state': 'open', 'banner': null}}).banner, isNull);
+    expect(teamBoardOf({'enabled': true, 'teams': []}).banner, isNull);
+  });
+  test('credits every part that sealed it, and says nothing when none did', () {
+    String name(String id) => const {'a': 'Jake', 'b': 'Sam', 'c': 'Alex', 'd': 'Dana'}[id] ?? id;
+    final data = {
+      'leaderName': 'Aces',
+      'standings': [
+        {'name': 'Aces', 'points': 14.5},
+        {'name': 'Birdies', 'points': 11},
+      ],
+      'sealed': [
+        {'playerId': 'a', 'hole': 16, 'margin': '3&2', 'winnerIds': ['a'], 'loserIds': ['b']},
+        {'playerId': 'c', 'hole': 17, 'margin': '2&1', 'winnerIds': ['c', 'd'], 'loserIds': ['b']},
+      ],
+    };
+    expect(
+      cupLine('decided', data, name),
+      'Aces win the cup! Aces 14½, Birdies 11. Jake sealed it by winning hole 16 (3&2) against Sam; Alex sealed it by winning hole 17 (2&1) against Sam.',
+    );
+    expect(cupLine('decided', {'leaderName': 'Aces', 'standings': [], 'sealed': []}, name), 'Aces win the cup!');
   });
 }

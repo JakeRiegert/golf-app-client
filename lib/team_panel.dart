@@ -76,6 +76,7 @@ class _TeamScoreboardState extends State<TeamScoreboard> {
                     style: theme.textTheme.bodySmall,
                   )
                 else ...[
+                  if (board.banner != null) CupBanner(banner: board.banner!),
                   Text(standingLine(board) + (board.provisional ? ' (provisional)' : ''), style: theme.textTheme.titleMedium),
                   if (toPlayLine(board) != null) Text(toPlayLine(board)!, style: theme.textTheme.bodySmall),
                   const SizedBox(height: 8),
@@ -585,4 +586,46 @@ class _TiebreakDialogState extends State<_TiebreakDialog> {
       ),
     ],
   );
+}
+
+// ---- the cup announcement ------------------------------------------------------------------------------------------------
+
+// "Aces win the cup! ... Jake sealed it by winning hole 16 (3&2) against Sam." Shown to everyone who can see the scoreboard
+// while it still stands (a correction that takes it back removes it). The same sentence goes to the feed.
+class CupBanner extends StatelessWidget {
+  const CupBanner({super.key, required this.banner});
+
+  final Map<String, dynamic> banner;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ids = cupPeople(banner).toList();
+    final kind = '${banner['kind']}';
+    return FutureBuilder<List<String>>(
+      future: Future.wait([for (final id in ids) playerNameOf(id)]),
+      builder: (context, snap) {
+        final names = snap.data == null ? <String, String>{} : {for (var i = 0; i < ids.length; i++) ids[i]: snap.data![i]};
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(8)),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(kind == 'dormant' ? Icons.shield_outlined : Icons.emoji_events, color: theme.colorScheme.onPrimaryContainer),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  cupLine(kind, banner, (id) => names[id] ?? 'a player'),
+                  style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onPrimaryContainer, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

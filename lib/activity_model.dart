@@ -4,7 +4,7 @@
 
 import 'match_model.dart' show decisionShort;
 import 'skins_model.dart';
-import 'team_model.dart' show potPlacesText;
+import 'team_model.dart' show cupLine, cupPeople, potPlacesText;
 
 const List<String> feedCategories = ['essentials', 'changes', 'roster', 'scoring', 'moments'];
 
@@ -49,6 +49,7 @@ class FeedEvent {
   Set<String> people() => {
     ?actorId,
     ?targetPlayerId,
+    if (type == 'cup_dormant' || type == 'cup_decided') ...cupPeople(data),
     for (final key in ['marked', 'cleared'])
       for (final id in (data[key] as List?) ?? const []) '$id',
     for (final change in changes.entries)
@@ -195,6 +196,10 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
       return '$actor set match play for $round.';
     case 'team_competition_changed':
       return '$actor turned the team competition ${e.data['enabled'] == true ? 'on' : 'off'}.';
+    case 'cup_dormant':
+      return cupLine('dormant', e.data, name);
+    case 'cup_decided':
+      return cupLine('decided', e.data, name);
     case 'team_pot_changed':
       final potTo = e.data['to'];
       final places = potTo is Map && potTo['places'] is List ? [for (final p in potTo['places'] as List) p as num] : <num>[100];
