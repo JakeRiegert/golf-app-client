@@ -194,6 +194,7 @@ class _FieldLayer extends StatelessWidget {
         const SizedBox(height: 4),
         Text('Rank 1 is the toughest hole. +/- is the average score against par.', style: theme.textTheme.bodySmall),
         _SkinsSection(recap: recap, spectator: spectator),
+        _StablefordSection(recap: recap),
       ],
     );
   }
@@ -267,6 +268,41 @@ class _SkinsSection extends StatelessWidget {
                     style: theme.textTheme.bodySmall,
                   ),
                 if (!spectator) _SkinsMoney(recap: recap),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The Stableford section of the field layer (public). A round that did not play Stableford has no document and shows nothing.
+class _StablefordSection extends StatelessWidget {
+  const _StablefordSection({required this.recap});
+  final CollectionReference<Map<String, dynamic>> recap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: recap.doc('stableford').snapshots(),
+      builder: (context, snapshot) {
+        final doc = snapshot.data?.data();
+        if (doc == null) return const SizedBox.shrink();
+        final rows = [for (final r in (doc['standings'] as List?) ?? const []) r as Map];
+        return Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: _WithNames(
+            ids: [for (final r in rows) '${r['playerId']}'],
+            uid: '',
+            builder: (context, name) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Stableford', style: theme.textTheme.titleMedium),
+                for (final line in stablefordSummaryLines(doc, name)) Text(line),
+                const SizedBox(height: 4),
+                for (final r in rows) Text(stablefordBoardLine(r, name), style: theme.textTheme.bodySmall),
               ],
             ),
           ),
@@ -381,6 +417,41 @@ class _GroupLayer extends StatelessWidget {
 
 // ---- your own round -----------------------------------------------------------------------------------------------
 
+/// Your Stableford line and your points hole by hole (the second part is for the roster only; shows nothing without Stableford).
+class _StablefordYou extends StatelessWidget {
+  const _StablefordYou({required this.recap, required this.uid});
+  final CollectionReference<Map<String, dynamic>> recap;
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: recap.doc('stableford').snapshots(),
+      builder: (context, snapshot) {
+        final line = stablefordYouLine(snapshot.data?.data(), uid);
+        if (line.isEmpty) return const SizedBox.shrink();
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: recap.doc('stablefordHoles').snapshots(),
+          builder: (context, holes) {
+            final byHole = stablefordYouHoles(holes.data?.data(), uid);
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Stableford: $line', style: theme.textTheme.titleSmall),
+                  if (byHole.isNotEmpty) Text(byHole, style: theme.textTheme.bodySmall),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 class _PersonalLayer extends StatelessWidget {
   const _PersonalLayer({required this.recap, required this.uid});
   final CollectionReference<Map<String, dynamic>> recap;
@@ -414,6 +485,7 @@ class _PersonalLayer extends StatelessWidget {
             if (me['net'] == null) Text('No net score: you have no handicap for this round.', style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
             Text(countsLine(me['counts']), style: theme.textTheme.bodySmall),
+            _StablefordYou(recap: recap, uid: uid),
             for (final h in halves) Text(h),
             if (pickups > 0) Text('$pickups ${pickups == 1 ? 'pickup' : 'pickups'}, counted at the score you were given.'),
             if (bestWorstLine('Best hole', me['bestHole']).isNotEmpty) Text(bestWorstLine('Best hole', me['bestHole'])),

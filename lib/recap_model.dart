@@ -155,3 +155,73 @@ List<String> skinsMoneyLines(Map<String, dynamic> moneyDoc, String Function(Stri
       '${name('${p['playerId']}')} ${money(p['netCents'] as num?, signed: true)}',
   ];
 }
+
+// ---- Stableford (recap/stableford, recap/stablefordHoles) ---------------------------------------------------------
+
+String _pts(num n) => '$n ${n == 1 ? 'point' : 'points'}';
+
+/// "Jake 44 (31 + 13 handicap)": a player's line on the board, or "(no total)" for one the board could not rank.
+String stablefordBoardLine(Map row, String Function(String id) name) {
+  final who = name('${row['playerId']}');
+  final total = row['total'];
+  if (total == null) return '$who: ${row['points']} points so far, no total (${row['incomplete'] == true ? 'card incomplete' : 'no handicap'})';
+  final hcp = (row['handicap'] as num?) ?? 0;
+  final place = row['rank'] == null ? '' : '${row['tied'] == true ? 'T' : ''}${row['rank']}. ';
+  return '$place$who $total (${row['points']}${hcp == 0 ? ' points' : ' + $hcp handicap'})';
+}
+
+/// The paragraph at the top of the Stableford section: who won, by how much, and the odd facts.
+List<String> stablefordSummaryLines(Map<String, dynamic> doc, String Function(String id) name) {
+  final winners = [for (final w in (doc['winners'] as List?) ?? const []) name('$w')];
+  final margin = (doc['margin'] as num?)?.toInt();
+  final standings = (doc['standings'] as List?) ?? const [];
+  final top = standings.isEmpty ? null : standings.first as Map;
+  final out = <String>[];
+  if (winners.isNotEmpty && top != null && top['total'] != null) {
+    final tie = winners.length > 1;
+    out.add(
+      '${listWords(winners)} ${tie ? 'tied for the win' : 'won'} with ${top['total']}'
+      '${tie || margin == null ? '' : ', ${_pts(margin)} ahead'}.',
+    );
+  }
+  final nine = doc['bestNine'];
+  if (nine is Map) {
+    out.add('Best ${nine['nine']} nine: ${listWords([for (final p in (nine['playerIds'] as List?) ?? const []) name('$p')])}, ${_pts(nine['points'] as num)}.');
+  }
+  final birdies = doc['mostBirdies'];
+  if (birdies is Map) {
+    out.add('Most birdies or better: ${listWords([for (final p in (birdies['playerIds'] as List?) ?? const []) name('$p')])}, ${birdies['count']}.');
+  }
+  final easy = doc['easiestHole'];
+  final hard = doc['hardestHole'];
+  if (easy is Map && hard is Map) {
+    out.add('The field scored most on hole ${easy['hole']} (${easy['avgPoints']} points on average) and least on hole ${hard['hole']} (${hard['avgPoints']}).');
+  }
+  return out;
+}
+
+/// "Points by hole: 1: 3, 2: 0, 3: 5 ..." from the private per-hole document, for one player.
+String stablefordYouHoles(Map? holesDoc, String uid) {
+  final mine = (holesDoc?['players'] as Map?)?[uid];
+  if (mine is! Map || mine.isEmpty) return '';
+  final keys = mine.keys.map((k) => int.tryParse('$k') ?? 0).toList()..sort();
+  return 'Points by hole: ${keys.map((k) => '$k: ${mine['$k']}').join(', ')}';
+}
+
+/// One line about a player's own round from the board, or '' when they are not on it.
+String stablefordYouLine(Map<String, dynamic>? doc, String uid) {
+  for (final r in (doc?['standings'] as List?) ?? const []) {
+    if (r is Map && r['playerId'] == uid) {
+      final counts = <String>[
+        if (((r['birdies'] as num?) ?? 0) > 0) '${r['birdies']} birdie${r['birdies'] == 1 ? '' : 's'} or better',
+        if (((r['pars'] as num?) ?? 0) > 0) '${r['pars']} par${r['pars'] == 1 ? '' : 's'}',
+        if (((r['bogeys'] as num?) ?? 0) > 0) '${r['bogeys']} bogey${r['bogeys'] == 1 ? '' : 's'}',
+        if (((r['doubles'] as num?) ?? 0) > 0) '${r['doubles']} double bogey or worse',
+      ];
+      final place = r['rank'] == null ? '' : '${r['tied'] == true ? 'tied ' : ''}${ordinal((r['rank'] as num).toInt())}, ';
+      final total = r['total'] == null ? '${r['points']} points' : '${r['total']}';
+      return '$place$total (${r['points']} points${((r['handicap'] as num?) ?? 0) == 0 ? '' : ' + ${r['handicap']} handicap'}). ${counts.join(', ')}.';
+    }
+  }
+  return '';
+}

@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:golf_app_client/recap_model.dart';
 import 'package:golf_app_client/stableford_model.dart';
 import 'package:golf_app_client/scoring_helpers.dart';
 
 void main() {
+  recapTests();
   Map<String, dynamic> roundWith(Map config) => {
     'formats': [
       {'formatId': 'strokePlay', 'config': {}},
@@ -58,5 +60,49 @@ void main() {
   test('a net double bogey round leaves the cap to the server', () {
     expect(maxScoreFor('netDoubleBogey', null, 4), maxStrokes);
     expect(maxScoreFor('doublePar', null, 4), 8);
+  });
+}
+
+void recapTests() {
+  String name(String id) => {'a': 'Jake', 'b': 'Sam', 'c': 'Alex'}[id] ?? id;
+  final doc = {
+    'winners': ['a'],
+    'margin': 3,
+    'standings': [
+      {'playerId': 'a', 'rank': 1, 'tied': false, 'total': 44, 'points': 31, 'handicap': 13, 'birdies': 2, 'pars': 9, 'bogeys': 5, 'doubles': 2},
+      {'playerId': 'b', 'rank': 2, 'tied': false, 'total': 41, 'points': 41, 'handicap': 0},
+      {'playerId': 'c', 'rank': null, 'tied': false, 'total': null, 'points': 12, 'handicap': 0, 'needsHandicap': true},
+    ],
+    'bestNine': {'nine': 'back', 'points': 22, 'playerIds': ['b']},
+    'mostBirdies': {'count': 2, 'playerIds': ['a']},
+    'easiestHole': {'hole': 5, 'avgPoints': 3.25},
+    'hardestHole': {'hole': 12, 'avgPoints': 1.5},
+  };
+
+  test('stableford recap: the summary, the board lines and your own line', () {
+    expect(stablefordSummaryLines(doc, name), [
+      'Jake won with 44, 3 points ahead.',
+      'Best back nine: Sam, 22 points.',
+      'Most birdies or better: Jake, 2.',
+      'The field scored most on hole 5 (3.25 points on average) and least on hole 12 (1.5).',
+    ]);
+    expect(stablefordBoardLine((doc['standings'] as List)[0] as Map, name), '1. Jake 44 (31 + 13 handicap)');
+    expect(stablefordBoardLine((doc['standings'] as List)[1] as Map, name), '2. Sam 41 (41 points)');
+    expect(stablefordBoardLine((doc['standings'] as List)[2] as Map, name), 'Alex: 12 points so far, no total (no handicap)');
+    expect(stablefordYouLine(doc, 'a'), '1st, 44 (31 points + 13 handicap). 2 birdies or better, 9 pars, 5 bogeys, 2 double bogey or worse.');
+    expect(stablefordYouLine(doc, 'zz'), '');
+    expect(stablefordYouHoles({'players': {'a': {'2': 0, '1': 3, '10': 5}}}, 'a'), 'Points by hole: 1: 3, 2: 0, 10: 5');
+    expect(stablefordYouHoles(null, 'a'), '');
+  });
+
+  test('a tie for the win says so', () {
+    final tie = {
+      'winners': ['a', 'b'],
+      'margin': null,
+      'standings': [
+        {'playerId': 'a', 'rank': 1, 'tied': true, 'total': 40, 'points': 40, 'handicap': 0},
+      ],
+    };
+    expect(stablefordSummaryLines(tie, name), ['Jake and Sam tied for the win with 40.']);
   });
 }
