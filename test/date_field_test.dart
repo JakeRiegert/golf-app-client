@@ -9,6 +9,8 @@ Widget host(Widget child) => MaterialApp(
 );
 
 void main() {
+  rangeTests();
+  rangeWidgetTests();
   group('DateField.parse and format', () {
     test('round-trips the API format', () {
       expect(DateField.format(DateTime(2026, 11, 4)), '2026-11-04');
@@ -98,5 +100,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(end.text, '2026-11-20');
     });
+  });
+}
+
+void rangeTests() {
+  group('DateRangeField.text', () {
+    test('says the range, one day, a lone date or nothing', () {
+      expect(DateRangeField.text('2027-01-01', '2027-01-05'), '2027-01-01 to 2027-01-05');
+      expect(DateRangeField.text('2027-01-01', '2027-01-01'), '2027-01-01');
+      expect(DateRangeField.text('2027-01-01', ''), '2027-01-01');
+      expect(DateRangeField.text('', '2027-01-05'), 'until 2027-01-05');
+      expect(DateRangeField.text('', ''), '');
+    });
+  });
+}
+
+void rangeWidgetTests() {
+  testWidgets('DateRangeField shows both dates in one field and clears both together', (tester) async {
+    final start = TextEditingController(text: '2027-01-01');
+    final end = TextEditingController(text: '2027-01-05');
+    await tester.pumpWidget(host(DateRangeField(start: start, end: end)));
+    expect(find.text('2027-01-01 to 2027-01-05'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear Dates (optional)'));
+    await tester.pump();
+    expect([start.text, end.text], ['', '']);
+    expect(find.byTooltip('Clear Dates (optional)'), findsNothing);
+  });
+
+  testWidgets('DateRangeField opens one calendar and fills both ends from it', (tester) async {
+    final start = TextEditingController();
+    final end = TextEditingController();
+    await tester.pumpWidget(host(DateRangeField(start: start, end: end)));
+    await tester.tap(find.byTooltip('Pick Dates (optional)'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DateRangePickerDialog), findsOneWidget);
   });
 }

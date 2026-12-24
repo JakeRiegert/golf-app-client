@@ -63,9 +63,8 @@ class _CreateTournamentPageState extends State<CreateTournamentPage> {
                   decoration: const InputDecoration(labelText: 'Tournament name', border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 12),
-                DateField(controller: _start, label: 'Start date (optional)', border: const OutlineInputBorder()),
+                DateRangeField(start: _start, end: _end, label: 'Dates (optional)', border: const OutlineInputBorder()),
                 const SizedBox(height: 12),
-                DateField(controller: _end, label: 'End date (optional)', notBefore: _start, border: const OutlineInputBorder()),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Public'),

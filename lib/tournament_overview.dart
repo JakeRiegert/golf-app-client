@@ -366,8 +366,7 @@ class EditTournamentDialogState extends State<EditTournamentDialog> {
                 controller: _name,
                 decoration: const InputDecoration(labelText: 'Name'),
               ),
-              DateField(controller: _start, label: 'Start date'),
-              DateField(controller: _end, label: 'End date', notBefore: _start),
+              DateRangeField(start: _start, end: _end, label: 'Dates'),
               TextField(
                 controller: _pot,
                 keyboardType: const TextInputType.numberWithOptions(
