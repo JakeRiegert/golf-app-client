@@ -23,8 +23,8 @@ void main() {
       expect(setupLine(of({'stakeCents': 500})), r'Net · one point for the match · $5 a point from each player');
       expect(setupLine(matchSetupOf({'match': {'enabled': false, 'stakeCents': 500}})), 'Match play is off.');
       expect(stakeText(250), r'$2.50');
-      expect([parseStakeCents(''), parseStakeCents('5'), parseStakeCents(r'$2.50'), parseStakeCents('1000'), parseStakeCents('0.5')], [0, 500, 250, 100000, 50]);
-      expect([parseStakeCents('abc'), parseStakeCents('0'), parseStakeCents('1000.01'), parseStakeCents('1.234')], everyElement(isNull));
+      expect([parseStakeCents(''), parseStakeCents('5'), parseStakeCents(r'$2.50'), parseStakeCents('1000'), parseStakeCents('100000'), parseStakeCents('0.5')], [0, 500, 250, 100000, 10000000, 50]);
+      expect([parseStakeCents('abc'), parseStakeCents('0'), parseStakeCents('100000.01'), parseStakeCents('1.234')], everyElement(isNull));
       expect(setupLine(of({'pointsMode': 'three'})), 'Net · front nine, back nine and whole round, 1 point each');
       expect(setupLine(of({'pointsMode': 'three', 'values': {'front': 1, 'back': 1, 'total': 2}})), 'Net · front nine 1, back nine 1, whole round 2');
     });

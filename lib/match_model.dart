@@ -51,9 +51,9 @@ String stakeText(int cents) => cents % 100 == 0 ? '\$${cents ~/ 100}' : '\$${(ce
 int? parseStakeCents(String text) {
   final clean = text.trim().replaceFirst('\$', '');
   if (clean.isEmpty) return 0;
-  if (!RegExp(r'^\d{1,4}(\.\d{1,2})?$').hasMatch(clean)) return null;
+  if (!RegExp(r'^\d{1,6}(\.\d{1,2})?$').hasMatch(clean)) return null;
   final cents = (double.parse(clean) * 100).round();
-  return cents >= 1 && cents <= 100000 ? cents : null;
+  return cents >= 1 && cents <= 10000000 ? cents : null;
 }
 
 /// "Net · front, back and whole round, 1 point each", then "· \$5 a point from each player" when there is a stake.

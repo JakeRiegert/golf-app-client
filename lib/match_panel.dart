@@ -170,7 +170,7 @@ class _SetupDialogState extends State<_SetupDialog> {
         onPressed: () {
           final stake = parseStakeCents(_stake.text);
           if (_on && !widget.stakeLocked && stake == null) {
-            setState(() => _stakeError = 'An amount from \$0.01 to \$1000, or leave it empty for no money.');
+            setState(() => _stakeError = 'An amount from \$0.01 to \$100,000, or leave it empty for no money.');
             return;
           }
           popDialog(context, <String, Object?>{
