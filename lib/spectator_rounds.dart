@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'leaderboard_panel.dart';
+import 'best_ball_panel.dart';
 import 'stableford_panel.dart';
 import 'match_model.dart' show matchEnabled;
 import 'match_panel.dart';
@@ -70,6 +71,7 @@ class _SpectatorRoundsState extends State<SpectatorRounds> {
               myId: widget.uid,
             ),
             RoundStablefordPanel(tournamentId: widget.tournamentId, roundId: selected.id, round: selected.data(), myId: widget.uid),
+            RoundBestBallPanel(tournamentId: widget.tournamentId, roundId: selected.id, round: selected.data(), myId: widget.uid),
             if (recapReady(selected.data()))
               Align(
                 alignment: Alignment.centerLeft,

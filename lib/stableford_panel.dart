@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'best_ball_model.dart' show formatsWith;
 import 'dialog_utils.dart';
 import 'rounds_section.dart' show playerNameOf;
 import 'skins_panel.dart' show sendCall;
@@ -163,10 +164,7 @@ class _StablefordSettingsPanelState extends State<StablefordSettingsPanel> {
     if (choice == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      final formats = <Map<String, Object?>>[
-        {'formatId': 'strokePlay'},
-        if (choice != 'off') {'formatId': 'stableford', 'config': {'preset': choice}},
-      ];
+      final formats = formatsWith(widget.round, 'stableford', choice == 'off' ? null : {'preset': choice});
       await sendCall(context, 'updateRound', {'tournamentId': widget.tournamentId, 'roundId': widget.roundId, 'formats': formats}, done: choice == 'off' ? 'Stableford is off.' : 'Stableford saved.');
     } finally {
       if (mounted) setState(() => _busy = false);

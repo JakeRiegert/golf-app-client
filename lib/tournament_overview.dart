@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'activity_feed.dart';
+import 'handicap_notice.dart';
 import 'date_field.dart';
 import 'dialog_utils.dart';
 import 'input_parsing.dart';
@@ -115,6 +116,7 @@ class TournamentOverview extends StatelessWidget {
             ),
           ),
         ),
+        if (!watching) NoHandicapNotice(tournamentId: tournamentId, uid: uid, isAdmin: isAdmin),
         const SizedBox(height: 12),
         TeamScoreboard(tournamentId: tournamentId, isAdmin: isAdmin && !watching, entryDollars: data['wagerPotAmount'] as num?, spectator: watching),
         // Shows itself once a round has scores; spectators of a public tournament see it too.

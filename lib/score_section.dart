@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'dialog_utils.dart';
 import 'leaderboard_panel.dart';
+import 'best_ball_panel.dart';
 import 'stableford_panel.dart';
 import 'match_model.dart' show matchEnabled;
 import 'match_panel.dart';
@@ -337,6 +338,7 @@ class _RoundScoringState extends State<_RoundScoring> {
                     const Divider(height: 32),
                     LeaderboardPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
                     RoundStablefordPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
+                    RoundBestBallPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
                     if (matchEnabled(widget.round)) ...[
                       const Divider(height: 32),
                       MatchBoard(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, uid: widget.uid, isAdmin: widget.isAdmin),

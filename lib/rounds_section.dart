@@ -17,6 +17,8 @@ import 'dialog_utils.dart';
 import 'round_planning.dart';
 import 'skins_model.dart' show openChooseRounds;
 import 'skins_panel.dart';
+import 'best_ball_model.dart';
+import 'best_ball_panel.dart';
 import 'stableford_model.dart';
 import 'stableford_panel.dart';
 import 'team_panel.dart';
@@ -434,6 +436,34 @@ class _RoundCardState extends State<_RoundCard> {
     });
   }
 
+  // Who plays together as a side inside one group (best ball).
+  Future<void> _editSides(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> groups,
+    int index,
+  ) async {
+    final doc = groups[index];
+    final playerIds = List<String>.from(doc.data()['playerIds'] as List);
+    final names = await Future.wait([for (final id in playerIds) playerNameOf(id)]);
+    if (!mounted) return;
+    final existing = [
+      for (final s in (doc.data()['teamSides'] as List?) ?? const []) Map<String, dynamic>.from(s as Map),
+    ];
+    final sides = await showDialog<List<Map<String, Object?>>>(
+      context: context,
+      builder: (_) => SidesDialog(playerIds: playerIds, names: names, existing: existing),
+    );
+    if (sides == null || !mounted) return;
+    await _run(() async {
+      final payload = [for (final g in groups) _groupPayload(g)];
+      payload[index] = {...payload[index], 'teamSides': sides};
+      await _call(context, 'setGroups', {
+        'tournamentId': widget.tournamentId,
+        'roundId': widget.roundId,
+        'groups': payload,
+      }, done: 'Sides saved.');
+    });
+  }
+
   Future<void> _editGroup(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> groups,
     int index,
@@ -603,6 +633,14 @@ class _RoundCardState extends State<_RoundCard> {
             ),
             if (stablefordOn(widget.data) || (widget.canEdit && (status == 'scheduled' || status == 'live')))
               const Divider(height: 24),
+            BestBallSettingsPanel(
+              tournamentId: widget.tournamentId,
+              roundId: widget.roundId,
+              round: widget.data,
+              canEdit: widget.canEdit,
+            ),
+            if (bestBallOn(widget.data) || (widget.canEdit && (status == 'scheduled' || status == 'live')))
+              const Divider(height: 24),
             RoundTeamPointsPanel(
               tournamentId: widget.tournamentId,
               roundId: widget.roundId,
@@ -704,6 +742,12 @@ class _RoundCardState extends State<_RoundCard> {
                                 (status == 'scheduled' || status == 'live')
                             ? () => _editMatches(groups, i)
                             : null,
+                        onSides: widget.canEdit &&
+                                !_busy &&
+                                bestBallOn(widget.data) &&
+                                (status == 'scheduled' || status == 'live')
+                            ? () => _editSides(groups, i)
+                            : null,
                       ),
                   ],
                 );
@@ -723,6 +767,7 @@ class _GroupTile extends StatelessWidget {
     required this.uid,
     required this.onEdit,
     required this.onMatches,
+    required this.onSides,
     required this.tournamentId,
     required this.roundId,
     required this.groupId,
@@ -735,6 +780,7 @@ class _GroupTile extends StatelessWidget {
   final String uid;
   final VoidCallback? onEdit;
   final VoidCallback? onMatches;
+  final VoidCallback? onSides;
   final String tournamentId;
   final String roundId;
   final String groupId;
@@ -807,6 +853,11 @@ class _GroupTile extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: _GroupMatches(playerIds: playerIds, matches: data['matches'], uid: uid, onEdit: onMatches),
+            ),
+          if (bestBallOn(round) && (onSides != null || (data['teamSides'] as List?)?.isNotEmpty == true))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: GroupSides(playerIds: playerIds, sides: data['teamSides'], onEdit: onSides),
             ),
           // A group's own skins game: the people in the group, and the organizers, see and answer it.
           if ((mine || canEdit) && round['status'] != 'cancelled')
