@@ -3,6 +3,7 @@
 // Names are never stored in events, only ids, so the caller supplies a name lookup.
 
 import 'match_model.dart' show decisionShort;
+import 'side_score_model.dart' show sideTitle, storyLine;
 import 'skins_model.dart';
 import 'team_model.dart' show cupLine, cupPeople, potPlacesText;
 
@@ -50,6 +51,7 @@ class FeedEvent {
     ?actorId,
     ?targetPlayerId,
     if (type == 'cup_dormant' || type == 'cup_decided') ...cupPeople(data),
+    if (type == 'side_hole_story') for (final id in (data['playerIds'] as List?) ?? const []) '$id',
     for (final key in ['marked', 'cleared'])
       for (final id in (data[key] as List?) ?? const []) '$id',
     for (final change in changes.entries)
@@ -283,6 +285,9 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
         if (cleared.isNotEmpty) "$actor cleared the incomplete mark for ${_list(cleared)} in $round.",
       ];
       return parts.isEmpty ? '$actor changed incomplete cards in $round.' : parts.join(' ');
+    case 'side_hole_story':
+      final side = sideTitle([for (final id in (e.data['playerIds'] as List?) ?? const []) name('$id')]);
+      return '$side, $round. ${storyLine(e.data, name)}';
     case 'late_score_added':
       return 'A score typed before the round ended arrived late and was added. The organizer will check it.';
     default:

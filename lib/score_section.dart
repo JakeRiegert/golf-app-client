@@ -13,6 +13,8 @@ import 'team_panel.dart';
 import 'round_end_panel.dart';
 import 'rounds_section.dart' show playerNameOf;
 import 'scoring_helpers.dart';
+import 'side_score_model.dart';
+import 'side_score_panel.dart';
 
 // The Score page of a tournament (debug harness, throwaway UI): pick a round and a group, step through the
 // holes, save each player's score or a pickup, and watch the live scoreboard. A save is a small write to the
@@ -132,6 +134,12 @@ class _RoundScoringState extends State<_RoundScoring> {
   Map<String, Map<String, dynamic>> _picks = {};
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _picksSub;
 
+  // A scramble / alternate shot round: each side's current score and shots (sideCards) and the side board (handicaps, drive counts).
+  Map<String, Map<String, dynamic>> _sideCards = {};
+  Map<String, dynamic>? _board;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sideCardsSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _boardSub;
+
   @override
   void initState() {
     super.initState();
@@ -142,11 +150,25 @@ class _RoundScoringState extends State<_RoundScoring> {
       // The yardage line is a nicety: if the picks cannot be read, the card simply shows no tee.
       onError: (Object _) {},
     );
+    _sideCardsSub = _round.collection('sideCards').snapshots().listen(
+      (snap) {
+        if (mounted) setState(() => _sideCards = {for (final d in snap.docs) d.id: d.data()});
+      },
+      onError: (Object _) {},
+    );
+    _boardSub = _round.collection('standings').doc('sideScore').snapshots().listen(
+      (snap) {
+        if (mounted) setState(() => _board = snap.data());
+      },
+      onError: (Object _) {},
+    );
   }
 
   @override
   void dispose() {
     _picksSub?.cancel();
+    _sideCardsSub?.cancel();
+    _boardSub?.cancel();
     super.dispose();
   }
 
@@ -160,6 +182,15 @@ class _RoundScoringState extends State<_RoundScoring> {
     if (tee == null) return null;
     final yards = (tee['yards'] as List?)?.elementAtOrNull(hole - 1) as num?;
     return '${tee['name']} tees${yards == null ? '' : ' · ${yards.toInt()} yds'}';
+  }
+
+  // The yardage of a hole from the round's default tee (or its first), for the "drove the green" hint.
+  int? _yardsFor(int hole) {
+    final tees = (widget.round['course'] as Map?)?['tees'];
+    if (tees is! List || tees.isEmpty) return null;
+    final teeId = widget.round['defaultTeeId'] as String?;
+    final tee = tees.cast<Map>().where((t) => t['id'] == teeId).firstOrNull ?? tees.first as Map;
+    return ((tee['yards'] as List?)?.elementAtOrNull(hole - 1) as num?)?.toInt();
   }
 
   // The round's own data, read from the document that was handed in (it updates with the round stream above).
@@ -196,7 +227,7 @@ class _RoundScoringState extends State<_RoundScoring> {
 
   // A save is one small write to the inbox. It is not awaited: with no signal the write waits on the phone and
   // goes when the connection returns, and the row says so. A refusal by the security rules shows at once.
-  void _save(String playerId, String groupId, int hole, int strokes, String kind) {
+  void _save(String playerId, String groupId, int hole, int strokes, String kind, {bool side = false, Map<String, Object?>? credits}) {
     final time = DateTime.now().millisecondsSinceEpoch;
     _round
         .collection('submissions')
@@ -209,6 +240,8 @@ class _RoundScoringState extends State<_RoundScoring> {
           'groupId': groupId,
           'enteredBy': widget.uid,
           'clientTime': time,
+          if (side) 'side': true,
+          if (side && credits != null) 'credits': credits,
         })
         .catchError((Object e) {
           if (mounted) showErrorMessage(context, 'Could not save that score: $e');
@@ -238,6 +271,12 @@ class _RoundScoringState extends State<_RoundScoring> {
         }
         final groupIds = List<String>.from(group.data()['playerIds'] as List);
         final allIds = [for (final g in groups) ...List<String>.from(g.data()['playerIds'] as List)];
+        // A one-ball round (scramble, alternate shot) is scored by side: each side of this group has one card.
+        final sideOn = sideFormatOn(widget.round);
+        final sides = sideOn
+            ? [for (final s in (group.data()['teamSides'] as List?) ?? const []) if (s is Map && s['id'] is String) Map<String, dynamic>.from(s)]
+            : <Map<String, dynamic>>[];
+        final entryIds = sideOn ? [for (final s in sides) s['id'] as String] : groupIds;
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _scores,
           builder: (context, scoreSnap) {
@@ -246,10 +285,12 @@ class _RoundScoringState extends State<_RoundScoring> {
             final holes = _holes;
             // Start on the first hole this group has not finished.
             if (_hole == null && scoreSnap.hasData) {
-              _hole = holes.firstWhere(
-                (h) => groupIds.any((p) => latest[p]?[h] == null),
-                orElse: () => holes.last,
-              );
+              _hole = entryIds.isEmpty
+                  ? holes.first
+                  : holes.firstWhere(
+                      (h) => entryIds.any((p) => latest[p]?[h] == null),
+                      orElse: () => holes.last,
+                    );
             }
             final hole = _hole ?? holes.first;
             return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -289,7 +330,7 @@ class _RoundScoringState extends State<_RoundScoring> {
                           : _maxMode == 'netDoubleBogey'
                           ? 'Maximum: net double bogey (par + 2 + your handicap strokes on this hole, par + 5 with no handicap). Pick up when you reach it and the app records it.'
                           : 'Most you can score here: ${_maxOf(hole)}. Pickup records exactly ${_maxOf(hole)}.',
-                      done: {for (final h in holes) h: groupIds.every((p) => latest[p]?[h] != null)},
+                      done: {for (final h in holes) h: entryIds.isNotEmpty && entryIds.every((p) => latest[p]?[h] != null)},
                       onPick: (h) => setState(() => _hole = h),
                     ),
                     const SizedBox(height: 8),
@@ -298,6 +339,9 @@ class _RoundScoringState extends State<_RoundScoring> {
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Text('This round has ended. Only the organizer can change scores now.', style: theme.textTheme.bodySmall),
                       ),
+                    if (sideOn)
+                      _sideBody(group.id, groupIds, group.data()['teamSides'], sides, hole, holes, latest, subs)
+                    else
                     for (final playerId in groupIds)
                       _PlayerEntry(
                         key: ValueKey('$playerId|$hole'),
@@ -336,7 +380,8 @@ class _RoundScoringState extends State<_RoundScoring> {
                         child: FinishCardButton(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: group.id),
                       ),
                     const Divider(height: 32),
-                    LeaderboardPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
+                    if (!sideOn) LeaderboardPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
+                    RoundSidePanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
                     RoundStablefordPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
                     RoundBestBallPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
                     if (matchEnabled(widget.round)) ...[
@@ -349,13 +394,89 @@ class _RoundScoringState extends State<_RoundScoring> {
                       const Divider(height: 32),
                       RoundEndPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round),
                     ],
-                    const Divider(height: 32),
-                    _Scoreboard(ids: allIds, latest: latest, holes: holes, pars: _pars ?? [for (var i = 0; i < 18; i++) 4], myId: widget.uid, ended: widget.round['status'] == 'finalized'),
+                    if (!sideOn) const Divider(height: 32),
+                    if (!sideOn) _Scoreboard(ids: allIds, latest: latest, holes: holes, pars: _pars ?? [for (var i = 0; i < 18; i++) 4], myId: widget.uid, ended: widget.round['status'] == 'finalized'),
                   ],
                 );
               },
             );
           },
+        );
+      },
+    );
+  }
+
+  // The cards of this group's sides for one hole (scramble, alternate shot).
+  Widget _sideBody(
+    String groupId,
+    List<String> groupIds,
+    Object? teamSides,
+    List<Map<String, dynamic>> sides,
+    int hole,
+    List<int> holes,
+    Map<String, Map<int, ScoreRow>> latest,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> subs,
+  ) {
+    final setup = sideSetupOf(widget.round)!;
+    final theme = Theme.of(context);
+    return FutureBuilder<List<String>>(
+      future: Future.wait([for (final id in groupIds) playerNameOf(id)]),
+      builder: (context, snap) {
+        final list = snap.data;
+        if (list == null) return const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator());
+        final names = {for (var i = 0; i < groupIds.length; i++) groupIds[i]: list[i]};
+        String name(String id) => names[id] ?? '...';
+        final without = playersWithoutSide(groupIds, teamSides);
+        final index = holes.indexOf(hole);
+        Map<String, dynamic>? sideHoles(String sideId) => _sideCards[sideId]?['holes'] as Map<String, dynamic>?;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (sides.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('This group has no sides yet, so there is no score to enter. The organizer sets them on the Rounds tab (Set sides).', style: TextStyle(color: theme.colorScheme.error)),
+              )
+            else if (without.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('${without.map(name).join(', ')} ${without.length == 1 ? 'is' : 'are'} not on a side, so their score is not counted. The organizer can fix that on the Rounds tab.', style: TextStyle(color: theme.colorScheme.error)),
+              ),
+            for (final side in sides)
+              Builder(
+                builder: (context) {
+                  final sideId = side['id'] as String;
+                  final members = [for (final id in (side['playerIds'] as List)) '$id'];
+                  final saved = latest[sideId]?[hole];
+                  final held = sideHoles(sideId);
+                  CreditsDraft creditsAt(int h) => creditsFromMap((held?['$h'] as Map?)?['credits']);
+                  final hcp = sideHandicapOf(_board, sideId);
+                  final state = _stateOf(subs, sideId, hole, saved);
+                  return SideEntry(
+                    key: ValueKey('$sideId|$hole'),
+                    title: sideTitle([for (final id in members) name(id)]),
+                    members: members,
+                    names: names,
+                    par: _parOf(hole),
+                    yards: _yardsFor(hole),
+                    max: _maxOf(hole),
+                    noPickups: _maxMode == 'none',
+                    savedStrokes: saved?.strokes,
+                    savedPickup: saved?.isPickup ?? false,
+                    savedCredits: creditsAt(hole),
+                    lastCredits: index > 0 ? creditsAt(holes[index - 1]) : null,
+                    keepsCredits: setup.isScramble && setup.credits,
+                    handicapNote: hcp == null ? null : 'Side handicap $hcp',
+                    driveNotes: setup.isScramble && setup.minDrives > 0 ? driveLines(_board, sideId, name, setup.minDrives) : const [],
+                    stateText: state?.text,
+                    stateBad: state?.tone == _Tone.bad,
+                    locked: widget.round['status'] == 'finalized' && !widget.isAdmin,
+                    onSave: (n, credits) => _save(sideId, groupId, hole, n, 'played', side: true, credits: credits),
+                    onPickup: (credits) => _save(sideId, groupId, hole, _maxMode == 'netDoubleBogey' ? _parOf(hole) + 2 : _maxOf(hole), 'pickup', side: true, credits: credits),
+                  );
+                },
+              ),
+          ],
         );
       },
     );

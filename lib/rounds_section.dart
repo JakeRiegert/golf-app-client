@@ -19,6 +19,8 @@ import 'skins_model.dart' show openChooseRounds;
 import 'skins_panel.dart';
 import 'best_ball_model.dart';
 import 'best_ball_panel.dart';
+import 'side_score_model.dart';
+import 'side_score_panel.dart';
 import 'stableford_model.dart';
 import 'stableford_panel.dart';
 import 'team_panel.dart';
@@ -625,6 +627,7 @@ class _RoundCardState extends State<_RoundCard> {
             if (matchEnabled(widget.data) ||
                 (widget.canEdit && (status == 'scheduled' || status == 'live')))
               const Divider(height: 24),
+            if (!sideFormatOn(widget.data)) ...[
             StablefordSettingsPanel(
               tournamentId: widget.tournamentId,
               roundId: widget.roundId,
@@ -641,6 +644,17 @@ class _RoundCardState extends State<_RoundCard> {
             ),
             if (bestBallOn(widget.data) || (widget.canEdit && (status == 'scheduled' || status == 'live')))
               const Divider(height: 24),
+            ],
+            ...[
+              SideFormatSettingsPanel(
+                tournamentId: widget.tournamentId,
+                roundId: widget.roundId,
+                round: widget.data,
+                canEdit: widget.canEdit,
+              ),
+              if (sideFormatOn(widget.data) || (widget.canEdit && (status == 'scheduled' || status == 'live')))
+                const Divider(height: 24),
+            ],
             RoundTeamPointsPanel(
               tournamentId: widget.tournamentId,
               roundId: widget.roundId,
@@ -744,7 +758,7 @@ class _RoundCardState extends State<_RoundCard> {
                             : null,
                         onSides: widget.canEdit &&
                                 !_busy &&
-                                bestBallOn(widget.data) &&
+                                (bestBallOn(widget.data) || sideFormatOn(widget.data)) &&
                                 (status == 'scheduled' || status == 'live')
                             ? () => _editSides(groups, i)
                             : null,
@@ -854,7 +868,7 @@ class _GroupTile extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: _GroupMatches(playerIds: playerIds, matches: data['matches'], uid: uid, onEdit: onMatches),
             ),
-          if (bestBallOn(round) && (onSides != null || (data['teamSides'] as List?)?.isNotEmpty == true))
+          if ((bestBallOn(round) || sideFormatOn(round)) && (onSides != null || (data['teamSides'] as List?)?.isNotEmpty == true))
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: GroupSides(playerIds: playerIds, sides: data['teamSides'], onEdit: onSides),

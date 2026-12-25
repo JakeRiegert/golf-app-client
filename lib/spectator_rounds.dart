@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'leaderboard_panel.dart';
 import 'best_ball_panel.dart';
+import 'side_score_model.dart';
+import 'side_score_panel.dart';
 import 'stableford_panel.dart';
 import 'match_model.dart' show matchEnabled;
 import 'match_panel.dart';
@@ -63,6 +65,7 @@ class _SpectatorRoundsState extends State<SpectatorRounds> {
               onChanged: (id) => setState(() => _roundId = id),
             ),
             const SizedBox(height: 12),
+            if (!sideFormatOn(selected.data()))
             LeaderboardPanel(
               key: ValueKey(selected.id),
               tournamentId: widget.tournamentId,
@@ -72,6 +75,7 @@ class _SpectatorRoundsState extends State<SpectatorRounds> {
             ),
             RoundStablefordPanel(tournamentId: widget.tournamentId, roundId: selected.id, round: selected.data(), myId: widget.uid),
             RoundBestBallPanel(tournamentId: widget.tournamentId, roundId: selected.id, round: selected.data(), myId: widget.uid),
+            RoundSidePanel(tournamentId: widget.tournamentId, roundId: selected.id, round: selected.data(), myId: widget.uid),
             if (recapReady(selected.data()))
               Align(
                 alignment: Alignment.centerLeft,
