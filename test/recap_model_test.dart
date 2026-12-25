@@ -8,6 +8,9 @@ void main() {
     expect(recapReady({'status': 'finalized'}), isTrue);
     expect(recapReady({'status': 'live'}), isFalse);
     expect(recapReady({'status': 'cancelled'}), isFalse);
+    // One-ball rounds have no recap yet.
+    expect(recapReady({'status': 'finalized', 'formats': [{'formatId': 'scramble'}]}), isFalse);
+    expect(recapReady({'status': 'finalized', 'formats': [{'formatId': 'alternateShot'}]}), isFalse);
   });
 
   test('lists read as sentences', () {

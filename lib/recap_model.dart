@@ -2,10 +2,11 @@
 // decides every number in the recap documents (functions/src/recapRules.ts); this only turns them into sentences.
 
 import 'leaderboard_model.dart' show toParText;
+import 'side_score_model.dart' show sideFormatOn;
 import 'skins_model.dart' show money;
 
-/// A round has a recap once it has ended.
-bool recapReady(Map<String, dynamic> round) => round['status'] == 'finalized';
+/// A round has a recap once it has ended. A scramble or alternate shot round has none yet (no individual scores to recap).
+bool recapReady(Map<String, dynamic> round) => round['status'] == 'finalized' && !sideFormatOn(round);
 
 String _plural(num n, String one, String many) => n == 1 ? one : many;
 
