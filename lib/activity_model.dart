@@ -76,6 +76,21 @@ List<FeedEvent> mergeEvents(Iterable<List<FeedEvent>> lists) {
   return all;
 }
 
+/// A correction that moves group skins writes one note for each player it moved, and every note reads the same. A
+/// reader who can see more than one of them (an organizer, or someone who is both) would read the same line twice, so
+/// only one of each is kept: the one addressed to [me] when there is one.
+List<FeedEvent> dedupeGroupSkinsNotes(List<FeedEvent> events, {String? me}) {
+  final kept = <String, FeedEvent>{};
+  for (final e in events) {
+    if (e.type != 'group_skins_moved') continue;
+    final key = '${e.data['roundId']}|${e.data['hole']}|${e.data['correctedPlayerId']}|${e.actorId}|${e.at?.millisecondsSinceEpoch}';
+    final have = kept[key];
+    if (have == null || (e.targetPlayerId == me && have.targetPlayerId != me)) kept[key] = e;
+  }
+  final keep = kept.values.map((e) => e.id).toSet();
+  return [for (final e in events) if (e.type != 'group_skins_moved' || keep.contains(e.id)) e];
+}
+
 String _number(Object? value) {
   if (value is! num) return '$value';
   return value == value.roundToDouble() ? '${value.toInt()}' : '$value';

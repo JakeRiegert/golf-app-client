@@ -100,7 +100,7 @@ class _ActivityFeedState extends State<ActivityFeed> {
   Widget build(BuildContext context) {
     if (!widget.isAdmin && !_member) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final all = mergeEvents(_lists.values);
+    final all = dedupeGroupSkinsNotes(mergeEvents(_lists.values), me: widget.uid);
     final shown = [for (final e in all) if (_filter == 'all' || e.category == _filter) e].take(30).toList();
     final people = {for (final e in shown) ...e.people()};
     return Card(

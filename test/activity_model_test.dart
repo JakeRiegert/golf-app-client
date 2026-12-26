@@ -183,6 +183,26 @@ void main() {
     expect(mergeEvents([[a, b], [b, c]]).map((e) => e.id), ['c', 'b', 'a']);
   });
 
+  test('group skins notes written for each moved player show once to someone who can read both', () {
+    final at = DateTime(2026, 12, 25, 19, 23);
+    FeedEvent note(String id, String target) => FeedEvent.fromMap(id, {
+          'type': 'group_skins_moved',
+          'actorId': 'jake',
+          'targetPlayerId': target,
+          'at': at,
+          'data': {'roundId': 'r1', 'hole': 2, 'correctedPlayerId': 'dana'},
+        });
+    final other = FeedEvent.fromMap('o', {'type': 'group_skins_moved', 'actorId': 'jake', 'targetPlayerId': 'dana', 'at': DateTime(2026, 12, 25, 20), 'data': {'roundId': 'r1', 'hole': 3, 'correctedPlayerId': 'dana'}});
+    final plain = FeedEvent.fromMap('p', {'type': 'score_corrected', 'at': at});
+    final events = [note('a', 'dana'), note('b', 'jake'), other, plain];
+    // An organizer who is also in the group keeps the note addressed to them.
+    expect(dedupeGroupSkinsNotes(events, me: 'jake').map((e) => e.id), ['b', 'o', 'p']);
+    // An organizer outside the group still reads it once.
+    expect(dedupeGroupSkinsNotes(events, me: 'owner').map((e) => e.id), ['a', 'o', 'p']);
+    // A player who only sees their own note is untouched.
+    expect(dedupeGroupSkinsNotes([note('a', 'dana'), plain], me: 'dana').map((e) => e.id), ['a', 'p']);
+  });
+
   test('times read as today, yesterday or a date', () {
     final now = DateTime(2026, 12, 12, 17, 0);
     expect(whenText(DateTime(2026, 12, 12, 16, 31), now), 'Today 4:31 pm');
