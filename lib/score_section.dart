@@ -9,6 +9,7 @@ import 'best_ball_panel.dart';
 import 'stableford_panel.dart';
 import 'match_model.dart' show matchEnabled;
 import 'match_panel.dart';
+import 'round_mode/round_mode_page.dart';
 import 'team_panel.dart';
 import 'round_end_panel.dart';
 import 'rounds_section.dart' show playerNameOf;
@@ -69,6 +70,15 @@ class _ScoreSectionState extends State<ScoreSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Score', style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonalIcon(
+                onPressed: () => openRoundMode(context, tournamentId: widget.tournamentId, roundId: selected.id, uid: widget.uid, isAdmin: widget.isAdmin),
+                icon: const Icon(Icons.sports_golf),
+                label: const Text('Open round mode (new)'),
+              ),
+            ),
             const SizedBox(height: 8),
             if (docs.length > 1)
               DropdownButtonFormField<String>(

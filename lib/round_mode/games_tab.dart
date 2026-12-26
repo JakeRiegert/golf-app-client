@@ -1,0 +1,89 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../match_model.dart' show matchEnabled;
+import '../match_panel.dart' show MatchBoard;
+import '../skins_panel.dart' show SkinsPanel;
+import '../team_panel.dart' show RoundTeamsBoard;
+import 'rm_theme.dart';
+
+// The Games tab: every game this round plays, each in its own colour (skins amber, match play violet, team points
+// pink). The boards inside are the existing ones, themed dark, until each gets its own design.
+
+class GamesTab extends StatelessWidget {
+  const GamesTab({super.key, required this.tournamentId, required this.roundId, required this.round, required this.uid, required this.isAdmin, required this.inRound});
+
+  final String tournamentId;
+  final String roundId;
+  final Map<String, dynamic> round;
+  final String uid;
+  final bool isAdmin;
+  // False for a spectator: the boards show their read-only view.
+  final bool inRound;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    final skinsOn = (round['skins'] as Map?)?['enabled'] == true;
+    final matchOn = matchEnabled(round);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      children: [
+        if (skinsOn)
+          _GameCard(
+            color: rm.skins,
+            title: 'SKINS',
+            child: SkinsPanel(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, canEdit: false, spectator: !inRound && !isAdmin),
+          ),
+        if (matchOn)
+          _GameCard(
+            color: rm.match,
+            title: 'MATCH PLAY',
+            child: MatchBoard(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
+          ),
+        StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('tournaments').doc(tournamentId).snapshots(),
+          builder: (context, snap) {
+            final teamsOn = (snap.data?.data()?['teamCompetition'] as Map?)?['enabled'] == true;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (teamsOn) _GameCard(color: rm.team, title: 'TEAM POINTS', child: RoundTeamsBoard(tournamentId: tournamentId, roundId: roundId)),
+                if (!skinsOn && !matchOn && !teamsOn)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('No games in this round: no skins, no match play and no team points. The organizer can switch them on from the round setup.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _GameCard extends StatelessWidget {
+  const _GameCard({required this.color, required this.title, required this.child});
+  final Color color;
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: rm.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: color)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    );
+  }
+}

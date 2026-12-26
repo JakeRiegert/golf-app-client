@@ -1,0 +1,736 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../dialog_utils.dart';
+import '../round_end_panel.dart' show FinishCardButton;
+import '../rounds_section.dart' show playerNameOf;
+import '../scoring_helpers.dart';
+import 'group_scorecard_tab.dart' show HoleJump;
+import '../side_score_model.dart' show sideFormatOn;
+import 'rm_model.dart';
+import 'rm_theme.dart';
+
+// The Scorecard tab: the scorecard in your cart. One hole at a time, a card per player in your group, big minus and plus,
+// and one Save hole. A save is the same small write to the round's score inbox the older Score tab makes (the server
+// checks it and writes the official score), so nothing here decides a score.
+
+class HoleTab extends StatefulWidget {
+  const HoleTab({super.key, required this.tournamentId, required this.roundId, required this.round, required this.groups, required this.uid, required this.isAdmin, required this.jump});
+
+  final String tournamentId;
+  final String roundId;
+  final Map<String, dynamic> round;
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> groups;
+  final String uid;
+  final bool isAdmin;
+  // The SCORECARD tab asks for a hole through this.
+  final HoleJump jump;
+
+  @override
+  State<HoleTab> createState() => _HoleTabState();
+}
+
+class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
+  // Swiping to the Leaderboard and back must not lose numbers tapped but not yet saved.
+  @override
+  bool get wantKeepAlive => true;
+
+  late final DocumentReference<Map<String, dynamic>> _round =
+      FirebaseFirestore.instance.collection('tournaments').doc(widget.tournamentId).collection('rounds').doc(widget.roundId);
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _scores = _round.collection('scores').snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _mine =
+      _round.collection('submissions').where('enteredBy', isEqualTo: widget.uid).snapshots(includeMetadataChanges: true);
+
+  // Each player's playing handicap, from the leaderboard standings the server keeps. Used only to suggest a score.
+  Map<String, int> _hcp = {};
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _hcpSub;
+
+  void _onJump() {
+    setState(() {
+      _groupId = widget.jump.groupId;
+      _hole = widget.jump.hole;
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.jump.addListener(_onJump);
+    _hcpSub = _round.collection('standings').doc('strokePlay').snapshots().listen((snap) {
+      final rows = snap.data()?['rows'];
+      final map = <String, int>{};
+      if (rows is List) {
+        for (final r in rows) {
+          if (r is Map && r['playerId'] is String && r['playingHandicap'] is num) map[r['playerId'] as String] = (r['playingHandicap'] as num).toInt();
+        }
+      }
+      if (mounted) setState(() => _hcp = map);
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    widget.jump.removeListener(_onJump);
+    _hcpSub?.cancel();
+    _savedTimer?.cancel();
+    super.dispose();
+  }
+
+  // The score a player is expected to make on a hole: par, plus their handicap strokes there. Only while the round is live.
+  int? _expectedFor(String playerId, int hole) {
+    if (widget.round['status'] != 'live') return null;
+    final hcp = _hcp[playerId];
+    final holes = _holes;
+    final at = holes.indexOf(hole);
+    var strokes = 0;
+    if (hcp != null && at >= 0) strokes = allocateStrokes(hcp, [for (final h in holes) _strokeIndexOf(h) ?? h])[at];
+    return expectedScore(par: _parOf(hole), strokes: strokes, max: _maxOf(hole));
+  }
+
+  // Shown for a couple of seconds after Save moves on to the next hole, so the job being done is seen.
+  int? _justSaved;
+  Timer? _savedTimer;
+
+  String? _groupId;
+  int? _hole;
+  final Map<String, int> _draft = {}; // '$playerId|$hole' -> the number stepped to, before Save
+
+  int get _firstHole => (widget.round['firstHole'] as num?)?.toInt() ?? 1;
+  int get _holesPlanned => (widget.round['holesPlanned'] as num?)?.toInt() ?? 18;
+  List<int> get _skipped => [for (final h in (widget.round['skippedHoles'] as List?) ?? const []) (h as num).toInt()];
+  List<int> get _holes => holesOfRound(_firstHole, _holesPlanned, _skipped);
+  List<Map> get _courseHoles => [for (final h in ((widget.round['course'] as Map?)?['holes'] as List?) ?? const []) h as Map];
+  List<int>? get _pars => _courseHoles.isEmpty ? null : [for (final h in _courseHoles) (h['par'] as num).toInt()];
+
+  int _parOf(int hole) {
+    final pars = _pars;
+    return pars != null && hole >= 1 && hole <= pars.length ? pars[hole - 1] : 4;
+  }
+
+  int? _strokeIndexOf(int hole) => hole >= 1 && hole <= _courseHoles.length ? (_courseHoles[hole - 1]['strokeIndex'] as num?)?.toInt() : null;
+
+  int? _yardsFor(int hole) {
+    final tees = (widget.round['course'] as Map?)?['tees'];
+    if (tees is! List || tees.isEmpty) return null;
+    final teeId = widget.round['defaultTeeId'] as String?;
+    final tee = tees.cast<Map>().where((t) => t['id'] == teeId).firstOrNull ?? tees.first as Map;
+    return ((tee['yards'] as List?)?.elementAtOrNull(hole - 1) as num?)?.toInt();
+  }
+
+  String get _maxMode => ((widget.round['scoring'] as Map?)?['maxScore'] as Map?)?['mode'] as String? ?? 'doublePar';
+  int? get _maxValue => (((widget.round['scoring'] as Map?)?['maxScore'] as Map?)?['value'] as num?)?.toInt();
+  int _maxOf(int hole) => maxScoreFor(_maxMode, _maxValue, _parOf(hole));
+
+  List<ScoreRow> _rows(QuerySnapshot<Map<String, dynamic>>? snap) => [
+    for (final d in snap?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+      if (d.data()['playerId'] is String && d.data()['hole'] is num && d.data()['strokes'] is num)
+        ScoreRow(
+          playerId: d.data()['playerId'] as String,
+          hole: (d.data()['hole'] as num).toInt(),
+          strokes: (d.data()['strokes'] as num).toInt(),
+          kind: (d.data()['kind'] as String?) ?? 'played',
+          clientTime: ((d.data()['clientTime'] as num?) ?? 0).toInt(),
+        ),
+  ];
+
+  // One small write to the inbox, not awaited: with no signal it waits on the phone and goes when the connection returns.
+  void _save(String playerId, String groupId, int hole, int strokes, String kind) {
+    final time = DateTime.now().millisecondsSinceEpoch;
+    _round
+        .collection('submissions')
+        .doc(submissionDocId(playerId, hole, time))
+        .set({'playerId': playerId, 'hole': hole, 'strokes': strokes, 'kind': kind, 'groupId': groupId, 'enteredBy': widget.uid, 'clientTime': time})
+        .catchError((Object e) {
+          if (mounted) showErrorMessage(context, 'Could not save that score: $e');
+        });
+    _draft.remove('$playerId|$hole');
+  }
+
+  // What happened to the last thing sent for this player and hole, or null when there is nothing to say.
+  ({String text, bool bad})? _stateOf(List<QueryDocumentSnapshot<Map<String, dynamic>>> subs, String playerId, int hole, ScoreRow? saved) {
+    QueryDocumentSnapshot<Map<String, dynamic>>? last;
+    for (final s in subs) {
+      final d = s.data();
+      if (d['playerId'] != playerId || (d['hole'] as num?)?.toInt() != hole) continue;
+      if (last == null || ((d['clientTime'] as num?) ?? 0) > ((last.data()['clientTime'] as num?) ?? 0)) last = s;
+    }
+    if (last == null) return null;
+    final d = last.data();
+    if (last.metadata.hasPendingWrites) return (text: 'Not sent yet. It will go when you have signal.', bad: false);
+    if (d['outcome'] == null) return (text: 'Sending...', bad: false);
+    if (d['outcome'] == 'rejected') {
+      final newerSaved = saved != null && saved.clientTime > ((d['clientTime'] as num?) ?? 0).toInt();
+      if (newerSaved) return null;
+      return (text: 'Not saved: ${d['reason'] ?? d['reasonCode']}', bad: true);
+    }
+    if (d['outcome'] == 'accepted_late') return (text: '${d['reason']}', bad: false);
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final rm = context.rm;
+    if (sideFormatOn(widget.round)) {
+      return _Notice(
+        title: 'Scramble and alternate shot',
+        text: 'Entering a side\'s score is not in round mode yet. Use the Score tab for this round; the leaderboard and games here still work.',
+      );
+    }
+    final groups = widget.groups;
+    final mine = groups.where((g) => (g.data()['playerIds'] as List).contains(widget.uid)).firstOrNull;
+    final group = groups.where((g) => g.id == _groupId).firstOrNull ?? mine ?? (widget.isAdmin ? groups.firstOrNull : null);
+    if (group == null) {
+      return const _Notice(title: 'Not in a group', text: 'You are not in a group for this round, so there is no scorecard for you. The leaderboard shows everyone.');
+    }
+    final groupIds = List<String>.from(group.data()['playerIds'] as List);
+    final holes = _holes;
+    final locked = widget.round['status'] == 'finalized' && !widget.isAdmin;
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _scores,
+      builder: (context, scoreSnap) {
+        if (scoreSnap.hasError) return _Notice(title: 'Could not load scores', text: '${scoreSnap.error}');
+        final latest = latestScores(_rows(scoreSnap.data));
+        if (_hole == null && scoreSnap.hasData) {
+          _hole = groupIds.isEmpty ? holes.first : holes.firstWhere((h) => groupIds.any((p) => latest[p]?[h] == null), orElse: () => holes.last);
+        }
+        final hole = _hole ?? holes.first;
+        final par = _parOf(hole);
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _mine,
+          builder: (context, mineSnap) {
+            final subs = mineSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+            // Players with no saved score and nothing tapped are saved at their expected score when you press Save.
+            final suggested = [for (final p in groupIds) if (_draft['$p|$hole'] == null && latest[p]?[hole] == null && _expectedFor(p, hole) != null) p];
+            final changed = [
+              for (final p in groupIds)
+                if (suggested.contains(p) ||
+                    (_draft['$p|$hole'] != null && !(latest[p]?[hole] != null && !latest[p]![hole]!.isPickup && latest[p]![hole]!.strokes == _draft['$p|$hole'])))
+                  p,
+            ];
+            final missing = [for (final p in groupIds) if (_draft['$p|$hole'] == null && latest[p]?[hole] == null && !suggested.contains(p)) p];
+            return Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    children: [
+                      if (widget.isAdmin && groups.length > 1) _groupPicker(groups, group.id, mine?.id),
+                      _HoleStrip(
+                        holes: holes,
+                        current: hole,
+                        done: {for (final h in holes) h: groupIds.isNotEmpty && groupIds.every((p) => latest[p]?[h] != null)},
+                        onPick: (h) => setState(() => _hole = h),
+                      ),
+                      const SizedBox(height: 14),
+                      _HoleInfo(hole: hole, par: par, yards: _yardsFor(hole), strokeIndex: _strokeIndexOf(hole), noCourse: _pars == null),
+                      const SizedBox(height: 10),
+                      if (widget.round['status'] == 'finalized')
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text('This round has ended. Only the organizer can change scores now.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                        ),
+                      for (final playerId in groupIds)
+                        _PlayerCardLoader(
+                          key: ValueKey('$playerId|$hole'),
+                          playerId: playerId,
+                          isMe: playerId == widget.uid,
+                          par: par,
+                          max: _maxOf(hole),
+                          saved: latest[playerId]?[hole],
+                          draft: _draft['$playerId|$hole'],
+                          expected: _expectedFor(playerId, hole),
+                          totalLine: () {
+                            final t = totalFor(latest[playerId]);
+                            return thruLine(t.holes, t.strokes, parOfScoredHoles(latest[playerId], _pars ?? [for (var i = 0; i < 18; i++) 4]));
+                          }(),
+                          state: _stateOf(subs, playerId, hole, latest[playerId]?[hole]),
+                          locked: locked,
+                          noPickups: _maxMode == 'none',
+                          onStep: (delta) => setState(() {
+                            final current = _draft['$playerId|$hole'] ?? latest[playerId]?[hole]?.strokes ?? _expectedFor(playerId, hole);
+                            final next = stepScore(current, par, delta, max: _maxOf(hole));
+                            if (next != null) _draft['$playerId|$hole'] = next;
+                          }),
+                          onPickup: () => setState(() => _save(playerId, group.id, hole, _maxMode == 'netDoubleBogey' ? par + 2 : _maxOf(hole), 'pickup')),
+                        ),
+                      if (widget.round['status'] == 'live' && groupIds.contains(widget.uid))
+                        Align(alignment: Alignment.centerLeft, child: FinishCardButton(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: group.id)),
+                    ],
+                  ),
+                ),
+                _SaveBar(
+                  hole: hole,
+                  enabled: !locked && changed.isNotEmpty,
+                  // Every player on this hole has a saved score and nothing is waiting to be saved: the job is done.
+                  done: changed.isEmpty && groupIds.isNotEmpty && groupIds.every((p) => latest[p]?[hole] != null),
+                  hasNext: holes.indexOf(hole) < holes.length - 1,
+                  onNext: () => setState(() => _hole = holes[holes.indexOf(hole) + 1]),
+                  note: missing.isNotEmpty && changed.isNotEmpty
+                      ? '${missing.length} ${missing.length == 1 ? 'player has' : 'players have'} no score on this hole yet'
+                      : (_justSaved != null && _justSaved != hole ? 'Hole $_justSaved saved' : null),
+                  noteGood: missing.isEmpty,
+                  onSave: () => setState(() {
+                    final complete = missing.isEmpty;
+                    for (final p in changed) {
+                      _save(p, group.id, hole, _draft['$p|$hole'] ?? _expectedFor(p, hole)!, 'played');
+                    }
+                    final i = holes.indexOf(hole);
+                    if (complete) {
+                      _justSaved = hole;
+                      _savedTimer?.cancel();
+                      _savedTimer = Timer(const Duration(milliseconds: 2500), () {
+                        if (mounted) setState(() => _justSaved = null);
+                      });
+                      if (i < holes.length - 1) _hole = holes[i + 1];
+                    }
+                  }),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _groupPicker(List<QueryDocumentSnapshot<Map<String, dynamic>>> groups, String current, String? mineId) {
+    final rm = context.rm;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final g in groups)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text('Group ${g.data()['order']}${g.id == mineId ? ' (yours)' : ''}'),
+                  selected: g.id == current,
+                  showCheckmark: false,
+                  selectedColor: rm.score,
+                  backgroundColor: rm.surface,
+                  labelStyle: TextStyle(color: g.id == current ? rm.onAccent : rm.text, fontWeight: FontWeight.w700),
+                  side: BorderSide.none,
+                  onSelected: (_) => setState(() {
+                    _groupId = g.id;
+                    _hole = null;
+                  }),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({required this.title, required this.text});
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title, textAlign: TextAlign.center, style: TextStyle(color: rm.text, fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text(text, textAlign: TextAlign.center, style: TextStyle(color: rm.muted)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HoleStrip extends StatelessWidget {
+  const _HoleStrip({required this.holes, required this.current, required this.done, required this.onPick});
+  final List<int> holes;
+  final int current;
+  final Map<int, bool> done;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final h in holes)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => onPick(h),
+                child: Container(
+                  key: ValueKey('hole-chip-$h'),
+                  width: 36,
+                  height: 48,
+                  decoration: BoxDecoration(color: h == current ? rm.score : (done[h] == true ? rm.raised : rm.surface), borderRadius: BorderRadius.circular(10)),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('$h', style: TextStyle(fontWeight: FontWeight.w800, color: h == current ? rm.onAccent : (done[h] == true ? rm.text : rm.muted))),
+                      Text(h == current ? '●' : (done[h] == true ? '✓' : ' '), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: h == current ? rm.onAccent : rm.score)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HoleInfo extends StatelessWidget {
+  const _HoleInfo({required this.hole, required this.par, required this.yards, required this.strokeIndex, required this.noCourse});
+  final int hole;
+  final int par;
+  final int? yards;
+  final int? strokeIndex;
+  final bool noCourse;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('HOLE $hole', style: TextStyle(color: rm.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+              Text('Par $par${yards == null ? '' : ' · $yards yds'}', style: TextStyle(color: rm.text, fontSize: 24, fontWeight: FontWeight.w800)),
+              if (noCourse) Text('No course yet, so par is assumed to be 4.', style: TextStyle(color: rm.muted, fontSize: 11)),
+            ],
+          ),
+        ),
+        if (strokeIndex != null) Text('Stroke index $strokeIndex', style: TextStyle(color: rm.muted, fontSize: 12)),
+      ],
+    );
+  }
+}
+
+class _PlayerCardLoader extends StatelessWidget {
+  const _PlayerCardLoader({
+    super.key,
+    required this.playerId,
+    required this.isMe,
+    required this.par,
+    required this.max,
+    required this.saved,
+    required this.draft,
+    required this.expected,
+    required this.totalLine,
+    required this.state,
+    required this.locked,
+    required this.noPickups,
+    required this.onStep,
+    required this.onPickup,
+  });
+
+  final String playerId;
+  final bool isMe;
+  final int par;
+  final int max;
+  final ScoreRow? saved;
+  final int? draft;
+  final int? expected;
+  final String totalLine;
+  final ({String text, bool bad})? state;
+  final bool locked;
+  final bool noPickups;
+  final ValueChanged<int> onStep;
+  final VoidCallback onPickup;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String>(
+      future: playerNameOf(playerId),
+      builder: (context, snap) => PlayerScoreCard(
+        name: '${snap.data ?? '...'}${isMe ? ' (you)' : ''}',
+        initial: (snap.data ?? '?').characters.first.toUpperCase(),
+        color: avatarColorFor(playerId, context.rm),
+        subtitle: totalLine,
+        value: draft ?? saved?.strokes ?? expected,
+        suggested: draft == null && saved == null && expected != null,
+        confirmed: draft == null && saved != null,
+        isPickup: draft == null && (saved?.isPickup ?? false),
+        par: par,
+        max: max,
+        stateText: state?.text,
+        stateBad: state?.bad ?? false,
+        locked: locked,
+        canPickup: !locked && !noPickups && !(saved?.isPickup ?? false),
+        onMinus: () => onStep(-1),
+        onPlus: () => onStep(1),
+        onPickup: onPickup,
+      ),
+    );
+  }
+}
+
+/// One player's card: avatar, name, how they stand, and the big minus / number / plus.
+class PlayerScoreCard extends StatelessWidget {
+  const PlayerScoreCard({
+    super.key,
+    required this.name,
+    required this.initial,
+    required this.color,
+    required this.subtitle,
+    required this.value,
+    required this.par,
+    required this.max,
+    required this.locked,
+    required this.canPickup,
+    required this.onMinus,
+    required this.onPlus,
+    required this.onPickup,
+    this.isPickup = false,
+    this.suggested = false,
+    this.confirmed = false,
+    this.stateText,
+    this.stateBad = false,
+  });
+
+  final String name;
+  final String initial;
+  final Color color;
+  final String subtitle;
+  final int? value;
+  final int par;
+  final int max;
+  final bool locked;
+  final bool canPickup;
+  final bool isPickup;
+  // True when the number is the expected score, not yet saved or tapped.
+  final bool suggested;
+  // True when this player's score for the hole is saved (a tick shows on the avatar).
+  final bool confirmed;
+  final String? stateText;
+  final bool stateBad;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
+  final VoidCallback onPickup;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    final v = value;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      decoration: BoxDecoration(color: rm.surface, borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  CircleAvatar(radius: 21, backgroundColor: color, child: Text(initial, style: TextStyle(color: rm.onAccent, fontWeight: FontWeight.w800, fontSize: 18))),
+                  if (confirmed)
+                    Positioned(
+                      right: -3,
+                      bottom: -3,
+                      child: Container(
+                        key: const ValueKey('confirmed'),
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(color: rm.score, shape: BoxShape.circle, border: Border.all(color: rm.surface, width: 2)),
+                        child: Icon(Icons.check, size: 11, color: rm.onAccent),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, overflow: TextOverflow.ellipsis, style: TextStyle(color: rm.text, fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text(subtitle, style: TextStyle(color: rm.muted, fontSize: 11)),
+                  ],
+                ),
+              ),
+              _RoundButton(key: const ValueKey('minus'), icon: Icons.remove, fill: rm.raised, color: rm.text, onTap: locked || (v != null && v <= 1) ? null : onMinus),
+              SizedBox(
+                width: 66,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ScoreMark(strokes: v, par: par, color: v == null || suggested ? rm.muted : rm.text),
+                    if (isPickup) Text('Pickup', style: TextStyle(color: rm.muted, fontSize: 10, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+              _RoundButton(key: const ValueKey('plus'), icon: Icons.add, fill: rm.score, color: rm.onAccent, onTap: locked || (v != null && v >= max) ? null : onPlus),
+            ],
+          ),
+          if (canPickup)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const ValueKey('pickup'),
+                onPressed: onPickup,
+                style: TextButton.styleFrom(foregroundColor: rm.muted, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+                child: const Text('Pickup', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              ),
+            ),
+          if (stateText != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(stateText!, style: TextStyle(color: stateBad ? rm.bogey : rm.skins, fontSize: 12)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A score as a scorecard writes it: the number, with a circle (birdie), two circles (eagle), a box (bogey) or two
+/// boxes (double bogey or worse) around it. Par has no mark. Empty (null) shows a dash.
+class ScoreMark extends StatelessWidget {
+  const ScoreMark({super.key, required this.strokes, required this.par, required this.color, this.size = 48});
+  final int? strokes;
+  final int par;
+  final Color color;
+  // The outer width and height; the number and inner ring scale with it.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = strokes;
+    final shape = v == null ? ScoreMarkShape.none : markFor(v, par);
+    final number = Text(v == null ? '–' : '$v', key: const ValueKey('score'), style: TextStyle(color: color, fontSize: size * 0.54, fontWeight: FontWeight.w800, height: 1));
+    BoxDecoration ring(bool round) => BoxDecoration(
+      shape: round ? BoxShape.circle : BoxShape.rectangle,
+      borderRadius: round ? null : BorderRadius.circular(5),
+      border: Border.all(color: color, width: size < 34 ? 1.5 : 2),
+    );
+    Widget framed(bool round, bool twice) {
+      final inner = Container(width: size * 0.79, height: size * 0.79, alignment: Alignment.center, decoration: ring(round), child: number);
+      if (!twice) return SizedBox(width: size, height: size, child: Center(child: inner));
+      return Container(key: const ValueKey('mark-double'), width: size, height: size, alignment: Alignment.center, decoration: ring(round), child: inner);
+    }
+
+    return switch (shape) {
+      ScoreMarkShape.none => SizedBox(width: size, height: size, child: Center(child: number)),
+      ScoreMarkShape.circle => KeyedSubtree(key: const ValueKey('mark-circle'), child: framed(true, false)),
+      ScoreMarkShape.doubleCircle => framed(true, true),
+      ScoreMarkShape.square => KeyedSubtree(key: const ValueKey('mark-square'), child: framed(false, false)),
+      ScoreMarkShape.doubleSquare => framed(false, true),
+    };
+  }
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({super.key, required this.icon, required this.fill, required this.color, required this.onTap});
+  final IconData icon;
+  final Color fill;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: onTap == null ? 0.35 : 1,
+    child: Material(
+      color: fill,
+      shape: const CircleBorder(),
+      child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: SizedBox(width: 44, height: 44, child: Icon(icon, color: color, size: 24))),
+    ),
+  );
+}
+
+class _SaveBar extends StatelessWidget {
+  const _SaveBar({required this.hole, required this.enabled, required this.done, required this.hasNext, required this.onNext, required this.note, required this.noteGood, required this.onSave});
+  final int hole;
+  final bool enabled;
+  // Every score on this hole is saved and nothing is waiting: show the job as done.
+  final bool done;
+  final bool hasNext;
+  final VoidCallback onNext;
+  final String? note;
+  final bool noteGood;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+      color: rm.bg,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (noteGood) Icon(Icons.check_circle, size: 15, color: rm.score),
+                  if (noteGood) const SizedBox(width: 5),
+                  Text(note!, style: TextStyle(color: noteGood ? rm.score : rm.muted, fontSize: 12, fontWeight: noteGood ? FontWeight.w700 : FontWeight.w400)),
+                ],
+              ),
+            ),
+          if (done)
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: Container(
+                key: const ValueKey('hole-done'),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: rm.score, width: 2)),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 16),
+                    Icon(Icons.check_circle, color: rm.score),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('Hole $hole saved', style: TextStyle(color: rm.score, fontSize: 17, fontWeight: FontWeight.w800))),
+                    if (hasNext)
+                      TextButton(
+                        key: const ValueKey('next-hole'),
+                        onPressed: onNext,
+                        child: Text('Next hole', style: TextStyle(color: rm.text, fontWeight: FontWeight.w800)),
+                      ),
+                    const SizedBox(width: 6),
+                  ],
+                ),
+              ),
+            )
+          else
+          SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: FilledButton(
+              key: const ValueKey('save-hole'),
+              onPressed: enabled ? onSave : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: rm.score,
+                foregroundColor: rm.onAccent,
+                disabledBackgroundColor: rm.raised,
+                disabledForegroundColor: rm.muted,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              child: Text('Save hole $hole', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
