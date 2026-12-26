@@ -210,7 +210,13 @@ class _RoundEndPanelState extends State<RoundEndPanel> {
   }
 
   Future<void> _correct(List<Map<String, dynamic>> rows, {required bool handicap}) async {
-    final sides = handicap ? const <String, List<String>>{} : await _sidesOfPlayers();
+    // Only a label: if the groups cannot be read the correction still works, just without the side names.
+    var sides = const <String, List<String>>{};
+    if (!handicap) {
+      try {
+        sides = await _sidesOfPlayers();
+      } catch (_) {}
+    }
     if (!mounted) return;
     final values = await showDialog<_CorrectionValues>(
       context: context,
