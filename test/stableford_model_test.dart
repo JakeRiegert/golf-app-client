@@ -89,7 +89,7 @@ void recapTests() {
     expect(stablefordBoardLine((doc['standings'] as List)[0] as Map, name), '1. Jake 44 (31 + 13 handicap)');
     expect(stablefordBoardLine((doc['standings'] as List)[1] as Map, name), '2. Sam 41 (41 points)');
     expect(stablefordBoardLine((doc['standings'] as List)[2] as Map, name), 'Alex: 12 points so far, no total (no handicap)');
-    expect(stablefordYouLine(doc, 'a'), '1st, 44 (31 points + 13 handicap). 2 birdies or better, 9 pars, 5 bogeys, 2 double bogey or worse.');
+    expect(stablefordYouLine(doc, 'a'), '1st, 44 (31 points + 13 handicap). 2 birdies or better, 9 pars, 5 bogeys, 2 double bogeys or worse.');
     expect(stablefordYouLine(doc, 'zz'), '');
     expect(stablefordYouHoles({'players': {'a': {'2': 0, '1': 3, '10': 5}}}, 'a'), 'Points by hole: 1: 3, 2: 0, 10: 5');
     expect(stablefordYouHoles(null, 'a'), '');

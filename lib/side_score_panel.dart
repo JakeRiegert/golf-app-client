@@ -462,6 +462,8 @@ class _SideEntryState extends State<SideEntry> {
     final theme = Theme.of(context);
     final value = _draft ?? widget.savedStrokes ?? widget.par;
     final over = value > widget.max;
+    // More shots named than strokes taken cannot be right; the server would drop them all, so stop it here.
+    final tooMany = widget.keepsCredits && _credits.shotCount > value;
     final creditsChanged = widget.keepsCredits && !_credits.sameAs(widget.savedCredits);
     final unchanged = widget.savedStrokes != null && !widget.savedPickup && widget.savedStrokes == value && !creditsChanged;
     final slots = creditSlots(widget.par, droveGreen: _credits.droveGreen);
@@ -599,7 +601,7 @@ class _SideEntryState extends State<SideEntry> {
               children: [
                 Expanded(
                   child: FilledButton(
-                    onPressed: widget.locked || over || unchanged
+                    onPressed: widget.locked || over || unchanged || tooMany
                         ? null
                         : () {
                             widget.onSave(value, widget.keepsCredits ? _credits.toMap() : null);
@@ -614,10 +616,15 @@ class _SideEntryState extends State<SideEntry> {
                 const SizedBox(width: 8),
                 OutlinedButton(
                   onPressed: widget.locked || widget.noPickups || widget.savedPickup ? null : () => widget.onPickup(widget.keepsCredits ? _credits.toMap() : null),
-                  child: Text(widget.noPickups ? 'No pickups' : 'Pickup (${widget.max})'),
+                  child: Text(widget.noPickups ? 'No pickups' : (widget.max >= 30 ? 'Pickup' : 'Pickup (${widget.max})')),
                 ),
               ],
             ),
+            if (tooMany)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('You named ${_credits.shotCount} shots but the score is $value. Clear a shot or raise the score.', style: TextStyle(color: theme.colorScheme.error)),
+              ),
             if (over)
               Padding(
                 padding: const EdgeInsets.only(top: 6),

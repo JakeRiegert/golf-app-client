@@ -516,7 +516,7 @@ class _MatchBoardState extends State<MatchBoard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Matches', style: theme.textTheme.titleLarge),
-            Text(setupLine(setup), style: theme.textTheme.bodySmall),
+            Text(setupLine(setup, showMoney: !widget.spectator), style: theme.textTheme.bodySmall),
             if (matches.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),

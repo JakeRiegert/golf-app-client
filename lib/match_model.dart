@@ -57,9 +57,9 @@ int? parseStakeCents(String text) {
 }
 
 /// "Net · front, back and whole round, 1 point each", then "· \$5 a point from each player" when there is a stake.
-String setupLine(MatchSetup s) {
+String setupLine(MatchSetup s, {bool showMoney = true}) {
   final line = _setupLine(s);
-  return s.enabled && s.stakeCents > 0 ? '$line · ${stakeText(s.stakeCents)} a point from each player' : line;
+  return showMoney && s.enabled && s.stakeCents > 0 ? '$line · ${stakeText(s.stakeCents)} a point from each player' : line;
 }
 
 String _setupLine(MatchSetup s) {

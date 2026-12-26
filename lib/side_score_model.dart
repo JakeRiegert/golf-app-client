@@ -105,6 +105,9 @@ class CreditsDraft {
 
   bool get isEmpty => drive == null && approach == null && putt == null && extras.isEmpty;
 
+  /// How many different shots are named (a drive that reached the green is one shot). Never more than the strokes.
+  int get shotCount => (drive != null ? 1 : 0) + (approach != null && !droveGreen ? 1 : 0) + (putt != null ? 1 : 0) + extras.length;
+
   CreditsDraft copy() => CreditsDraft(drive: drive, approach: approach, putt: putt, extras: [...extras], droveGreen: droveGreen);
 
   /// What goes in the submission, or null when nothing is picked.

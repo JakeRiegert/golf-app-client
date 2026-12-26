@@ -118,4 +118,26 @@ void main() {
     expect(find.text('Drive'), findsNothing);
     expect(find.byType(ChoiceChip), findsNothing);
   });
+
+  testWidgets('naming more shots than strokes is refused before it is sent (the server would drop them all)', (tester) async {
+    var saved = false;
+    await tester.pumpWidget(host(entry(onSave: (n, c) => saved = true)));
+    // An eagle-or-better on a par 4 is 2 strokes: drive, approach and putt are 3 shots.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byIcon(Icons.remove));
+      await tester.pump();
+    }
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Jake').at(0));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Jake').at(1));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Sam').at(2));
+    await tester.pump();
+    expect(find.textContaining('You named 3 shots but the score is 2'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save 2')).onPressed, isNull);
+    expect(saved, isFalse);
+    // Clearing the approach makes it fine.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Jake').at(1));
+    await tester.pump();
+    expect(find.textContaining('You named'), findsNothing);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save 2')).onPressed, isNotNull);
+  });
 }

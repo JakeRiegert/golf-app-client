@@ -343,7 +343,7 @@ class _RoundTeamsBoardState extends State<RoundTeamsBoard> {
           Text('A match does not count: ${problemText(m['problem'] as String?)}.', style: TextStyle(color: theme.colorScheme.error, fontSize: 12)),
       if (counts.length > 1)
         Text(
-          'The teams have different numbers of players in matches (${[for (final e in inMatches.entries) '${names[e.key] ?? e.key} ${e.value}'].join(', ')}), so the extra players have no match this round.',
+          'The teams have different numbers of players in matches (${[for (final e in inMatches.entries) '${names[e.key] ?? e.key} ${e.value}'].join(', ')}). A team with more players in matches can win more points.',
           style: theme.textTheme.bodySmall,
         ),
     ];

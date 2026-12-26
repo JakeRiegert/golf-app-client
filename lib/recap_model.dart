@@ -217,7 +217,7 @@ String stablefordYouLine(Map<String, dynamic>? doc, String uid) {
         if (((r['birdies'] as num?) ?? 0) > 0) '${r['birdies']} birdie${r['birdies'] == 1 ? '' : 's'} or better',
         if (((r['pars'] as num?) ?? 0) > 0) '${r['pars']} par${r['pars'] == 1 ? '' : 's'}',
         if (((r['bogeys'] as num?) ?? 0) > 0) '${r['bogeys']} bogey${r['bogeys'] == 1 ? '' : 's'}',
-        if (((r['doubles'] as num?) ?? 0) > 0) '${r['doubles']} double bogey or worse',
+        if (((r['doubles'] as num?) ?? 0) > 0) '${r['doubles']} ${r['doubles'] == 1 ? 'double bogey' : 'double bogeys'} or worse',
       ];
       final place = r['rank'] == null ? '' : '${r['tied'] == true ? 'tied ' : ''}${ordinal((r['rank'] as num).toInt())}, ';
       final total = r['total'] == null ? '${r['points']} points' : '${r['total']}';

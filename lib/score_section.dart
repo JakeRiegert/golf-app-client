@@ -652,7 +652,7 @@ class _PlayerEntry extends StatelessWidget {
                 const SizedBox(width: 8),
                 OutlinedButton(
                   onPressed: locked || noPickups || (saved?.isPickup ?? false) ? null : onPickup,
-                  child: Text(noPickups ? 'No pickups' : 'Pickup ($max)'),
+                  child: Text(noPickups ? 'No pickups' : (max >= 30 ? 'Pickup' : 'Pickup ($max)')),
                 ),
               ],
             ),
