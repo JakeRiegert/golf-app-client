@@ -1,4 +1,4 @@
-import 'leaderboard_model.dart' show toParText;
+import 'leaderboard_model.dart' show finalLine, toParText;
 
 // The plain words the best ball screens show. No Firebase and no widgets, so they are unit-tested. The server decides
 // every score and every place (functions/src/bestBallRules.ts); this only turns its documents into sentences.
@@ -137,7 +137,7 @@ List<String> bestBallScratch(Map? standings) => [for (final id in (standings?['s
 
 String bestBallStatus(Map? standings) {
   if (standings == null) return 'No scores yet.';
-  if (standings['ended'] == true) return 'Final.';
+  if (standings['ended'] == true) return finalLine(standings);
   return 'Provisional: a hole counts once everyone still playing on the side has a score on it.';
 }
 

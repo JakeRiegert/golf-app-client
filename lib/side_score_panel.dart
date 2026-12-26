@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'best_ball_model.dart';
 import 'dialog_utils.dart';
+import 'leaderboard_model.dart' show finalLine;
 import 'rounds_section.dart' show playerNameOf;
 import 'side_score_model.dart';
 import 'skins_panel.dart' show sendCall;
@@ -52,7 +53,7 @@ class _RoundSidePanelState extends State<RoundSidePanel> {
             children: [
               Text(sideFormatName(setup), style: theme.textTheme.titleLarge),
               Text(sideFormatLine(setup), style: theme.textTheme.bodySmall),
-              Text(standings == null ? 'No scores yet.' : (standings['ended'] == true ? 'Final.' : 'Provisional, live.'), style: theme.textTheme.bodySmall),
+              Text(standings == null ? 'No scores yet.' : (standings['ended'] == true ? finalLine(standings) : 'Provisional, live.'), style: theme.textTheme.bodySmall),
               const SizedBox(height: 8),
               SegmentedButton<bool>(
                 showSelectedIcon: false,
@@ -209,7 +210,7 @@ class _SideFormatSettingsPanelState extends State<SideFormatSettingsPanel> {
         Text(
           setup == null
               ? 'One ball per side, one score per side. Off.'
-              : '${sideFormatName(setup)}. ${sideFormatLine(setup)} Sides are set on each group. This round has no individual scores, so stroke play, Stableford, best ball, match play, skins and team points are not available for it.',
+              : '${sideFormatName(setup)}. ${sideFormatLine(setup)} Sides are set on each group. This round has no individual scores, so stroke play, Stableford, best ball, skins and group skins are not available for it. Match play between the sides, and team points from those matches, do work.',
           style: theme.textTheme.bodySmall,
         ),
         if (editable)

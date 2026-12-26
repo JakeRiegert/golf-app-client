@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'dialog_utils.dart';
 import 'match_model.dart';
 import 'rounds_section.dart' show playerNameOf;
+import 'side_score_model.dart' show sideSetupOf;
 import 'skins_panel.dart' show sendCall;
 
 // Match play (debug harness, throwaway UI). The same screens as every other round: this adds a settings line to the round,
@@ -61,7 +62,9 @@ class _MatchSettingsPanelState extends State<MatchSettingsPanel> {
         Text(setupLine(setup), style: theme.textTheme.bodySmall),
         if (setup.enabled)
           Text(
-            'Pair players into matches inside each group (Groups, below). Anyone in a match can concede a hole from the Score tab.',
+            sideSetupOf(widget.round) != null
+                ? 'The sides in each group play each other in the order they are listed (side 1 v side 2, side 3 v side 4). Anyone in a match can concede a hole from the Score tab.'
+                : 'Pair players into matches inside each group (Groups, below). Anyone in a match can concede a hole from the Score tab.',
             style: theme.textTheme.bodySmall,
           ),
         if (editable)

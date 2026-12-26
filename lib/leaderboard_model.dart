@@ -101,16 +101,19 @@ String toParText(int? toPar) {
   return toPar > 0 ? '+$toPar' : '$toPar';
 }
 
+// "Final." for an ended round, or how many times the organizer has changed it since (every board document carries `amendments`).
+String finalLine(Map? standings) {
+  final amended = (standings?['amendments'] as num?)?.toInt() ?? 0;
+  if (amended == 0) return 'Final.';
+  return 'Final, amended $amended ${amended == 1 ? 'time' : 'times'} by the organizer.';
+}
+
 // What to say above the board: whether it is still provisional, and why there is nothing to rank yet.
 String statusLine(Map? standings) {
   if (standings == null) return 'No scores yet.';
   if (standings['ready'] == false) return 'Add a course to this round (Round settings) so scores can be ranked against par.';
   if (standings['roundStatus'] == 'cancelled') return 'Cancelled: these scores do not count.';
-  if (standings['ended'] == true || standings['provisional'] == false) {
-    final amended = (standings['amendments'] as num?)?.toInt() ?? 0;
-    if (amended == 0) return 'Final.';
-    return 'Final, amended $amended ${amended == 1 ? 'time' : 'times'} by the organizer.';
-  }
+  if (standings['ended'] == true || standings['provisional'] == false) return finalLine(standings);
   final outstanding = (standings['outstanding'] as num?)?.toInt() ?? 0;
   if (standings['provisional'] == true && outstanding > 0) {
     return 'Provisional: updates as scores come in. $outstanding ${outstanding == 1 ? 'card is' : 'cards are'} not finished yet.';

@@ -1,3 +1,5 @@
+import 'leaderboard_model.dart' show finalLine;
+
 // The plain words the Stableford screens show. No Firebase and no widgets, so they are unit-tested. The server decides
 // every point and every place (functions/src/stablefordRules.ts); this only turns its documents into sentences.
 
@@ -109,6 +111,6 @@ String stablefordPos(StablefordEntry e) {
 /// The line under the title: what the board is and how far it has got.
 String stablefordStatus(Map? standings) {
   if (standings == null) return 'No scores yet.';
-  if (standings['ended'] == true) return 'Final.';
+  if (standings['ended'] == true) return finalLine(standings);
   return 'Provisional: the handicap is added from the start, so the order settles as players finish.';
 }

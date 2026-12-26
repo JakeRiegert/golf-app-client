@@ -118,6 +118,14 @@ void main() {
     expect(line, r'Jake changed their OWN score on hole 1 in Round 1 from 4 to 6. Reason: Counted wrong. Skins moved: hole 1 now has no skin, Jake -$15, Sam +$15.');
   });
 
+  test('an organizer correcting a side they are on says it was the side\'s score', () {
+    final line = describeEvent(
+      event('own_score_corrected', target: 'jake', changes: {'hole1': {'from': 4, 'to': 6}}, data: {'number': 1, 'hole': 1, 'reason': 'Misread', 'sideId': 'side_a'}),
+      name,
+    );
+    expect(line, startsWith("Jake changed their OWN side's score on hole 1 in Round 1 from 4 to 6."));
+  });
+
   test('says when a correction moved a group skin, and when the organizer answered for a group game', () {
     final moved = describeEvent(
       event('score_corrected', target: 'sam', changes: {'hole2': {'from': 4, 'to': 6}}, data: {

@@ -278,7 +278,8 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
       final pickup = e.data['kind'] == 'pickup' ? ' (pickup)' : '';
       final moved = _skinsMoved(e.data['skins'], whom) + _skinsMoved(e.data['groupSkins'], whom, label: 'Group skins');
       if (e.type == 'own_score_corrected') {
-        final theirs = e.actorId == me ? 'YOUR OWN' : 'their OWN';
+        final side = e.data['sideId'] != null;
+        final theirs = e.actorId == me ? (side ? "your OWN side's" : 'YOUR OWN') : (side ? "their OWN side's" : 'their OWN');
         return '$actor changed $theirs score on hole $hole in $round${from == null ? '' : ' from ${_number(from)}'} to ${_number(to)}$pickup.$because$moved';
       }
       return from == null

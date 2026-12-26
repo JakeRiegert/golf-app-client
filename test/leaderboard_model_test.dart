@@ -69,6 +69,8 @@ void main() {
     expect(statusLine({'ready': true, 'provisional': false, 'ended': true, 'amendments': 0}), 'Final.');
     expect(statusLine({'ready': true, 'provisional': false, 'ended': true, 'amendments': 2}), 'Final, amended 2 times by the organizer.');
     expect(statusLine({'ready': true, 'provisional': false, 'ended': true, 'amendments': 1}), contains('1 time by'));
+    expect(finalLine({'ended': true}), 'Final.');
+    expect(finalLine({'ended': true, 'amendments': 3}), 'Final, amended 3 times by the organizer.');
     expect(statusLine({'ready': true, 'roundStatus': 'cancelled'}), startsWith('Cancelled'));
     expect(statusLine({'ready': true, 'provisional': true, 'outstanding': 2}), contains('2 cards are not finished'));
     expect(statusLine({'ready': false}), contains('Add a course'));

@@ -54,6 +54,7 @@ void main() {
   test('the status line', () {
     expect(stablefordStatus(null), 'No scores yet.');
     expect(stablefordStatus({'ended': true}), 'Final.');
+    expect(stablefordStatus({'ended': true, 'amendments': 1}), 'Final, amended 1 time by the organizer.');
     expect(stablefordStatus({'ended': false}), startsWith('Provisional'));
   });
 

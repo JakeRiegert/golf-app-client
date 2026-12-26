@@ -6,6 +6,7 @@ import 'dialog_utils.dart';
 import 'match_model.dart';
 import 'match_panel.dart' show showMatchDecisionsDialog;
 import 'rounds_section.dart' show playerNameOf;
+import 'side_score_model.dart' show sideSetupOf, sideTitle;
 
 // Ending a round and fixing it afterwards (debug harness, throwaway UI). Players get one button, Finish card; the
 // organizer gets a panel under the leaderboard: which cards still need attention, mark them incomplete, End round,
@@ -186,10 +187,34 @@ class _RoundEndPanelState extends State<RoundEndPanel> {
     await _do(() => _run(context, 'markIncomplete', {..._ids, 'playerId': playerId, if (reason.isNotEmpty) 'reason': reason}, done: 'Marked incomplete.'));
   }
 
+  // On a scramble or alternate shot round a score belongs to a side, so the dialog says which side each player is on.
+  Future<Map<String, List<String>>> _sidesOfPlayers() async {
+    if (sideSetupOf(widget.round) == null) return const {};
+    final groups = await FirebaseFirestore.instance
+        .collection('tournaments')
+        .doc('${_ids['tournamentId']}')
+        .collection('rounds')
+        .doc('${_ids['roundId']}')
+        .collection('groups')
+        .get();
+    final out = <String, List<String>>{};
+    for (final g in groups.docs) {
+      for (final s in (g.data()['teamSides'] as List?) ?? const []) {
+        final ids = [for (final id in ((s as Map)['playerIds'] as List?) ?? const []) '$id'];
+        for (final id in ids) {
+          out[id] = ids;
+        }
+      }
+    }
+    return out;
+  }
+
   Future<void> _correct(List<Map<String, dynamic>> rows, {required bool handicap}) async {
+    final sides = handicap ? const <String, List<String>>{} : await _sidesOfPlayers();
+    if (!mounted) return;
     final values = await showDialog<_CorrectionValues>(
       context: context,
-      builder: (context) => _CorrectionDialog(rows: rows, handicap: handicap, ended: widget.round['status'] == 'finalized'),
+      builder: (context) => _CorrectionDialog(rows: rows, handicap: handicap, ended: widget.round['status'] == 'finalized', sides: sides),
     );
     if (values == null || !mounted) return;
     // A handicap override is deliberate: show what will change before sending it.
@@ -285,8 +310,9 @@ class _CorrectionValues {
 }
 
 class _CorrectionDialog extends StatefulWidget {
-  const _CorrectionDialog({required this.rows, required this.handicap, required this.ended});
+  const _CorrectionDialog({required this.rows, required this.handicap, required this.ended, this.sides = const {}});
 
+  final Map<String, List<String>> sides;
   final List<Map<String, dynamic>> rows;
   final bool handicap;
   final bool ended;
@@ -301,7 +327,15 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
   final _number = TextEditingController();
   final _reason = TextEditingController();
   bool _remove = false;
-  late final Future<List<String>> _names = Future.wait([for (final r in widget.rows) playerNameOf('${r['playerId']}')]);
+  late final Future<List<String>> _names = Future.wait([for (final r in widget.rows) _label('${r['playerId']}')]);
+
+  // A player's name, plus the side whose score a correction would change (scramble and alternate shot).
+  Future<String> _label(String id) async {
+    final name = await playerNameOf(id);
+    final side = widget.sides[id];
+    if (side == null || side.length < 2) return name;
+    return '$name, side ${sideTitle(await Future.wait([for (final s in side) playerNameOf(s)]))}';
+  }
 
   @override
   void dispose() {
@@ -345,6 +379,11 @@ class _CorrectionDialogState extends State<_CorrectionDialog> {
                 items: [for (var i = 0; i < widget.rows.length; i++) DropdownMenuItem(value: '${widget.rows[i]['playerId']}', child: Text(list[i]))],
                 onChanged: (v) => setState(() => _player = v ?? _player),
               ),
+              if (!widget.handicap && widget.sides.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('One ball per side: the strokes you enter replace the whole side\'s score on that hole.'),
+                ),
               if (!widget.handicap)
                 TextField(controller: _hole, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Hole')),
               if (widget.handicap)
