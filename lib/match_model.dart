@@ -143,14 +143,28 @@ String? segmentPoints(Map<String, dynamic> segment, String a, String b) {
   return '$a ${pointsText(points[0] as num)}, $b ${pointsText(points[1] as num)}';
 }
 
-/// The strokes the match gives, when anybody gets any: "Sam gets 3 strokes".
-String? strokesLine(Map<String, dynamic> result, String Function(String id) name) {
+/// The strokes the match gives, when anybody gets any: "Sam gets 3 strokes". Players of one side who get the same number
+/// (a one-ball match, where the strokes belong to the side) read as one: "Sam & Jake get 3 strokes".
+String? strokesLine(Map<String, dynamic> result, String Function(String id) name, {List<List<String>> sides = const []}) {
   final strokes = result['strokes'];
   if (strokes is! Map) return null;
-  final parts = [
-    for (final e in strokes.entries)
-      if ((e.value as num) > 0) '${name('${e.key}')} gets ${(e.value as num).toInt()} ${e.value == 1 ? 'stroke' : 'strokes'}',
-  ]..sort();
+  final left = {for (final e in strokes.entries) if ((e.value as num) > 0) '${e.key}': (e.value as num).toInt()};
+  final parts = <String>[];
+  String strokeWord(int n) => n == 1 ? 'stroke' : 'strokes';
+  for (final side in sides) {
+    final members = [for (final id in side) if (left.containsKey(id)) id];
+    if (side.length > 1 && members.length == side.length && members.map((id) => left[id]).toSet().length == 1) {
+      final n = left[members.first]!;
+      parts.add('${sideText([for (final id in members) name(id)])} get $n ${strokeWord(n)}');
+      for (final id in members) {
+        left.remove(id);
+      }
+    }
+  }
+  for (final e in left.entries) {
+    parts.add('${name(e.key)} gets ${e.value} ${strokeWord(e.value)}');
+  }
+  parts.sort();
   return parts.isEmpty ? null : parts.join(', ');
 }
 

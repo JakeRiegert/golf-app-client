@@ -753,6 +753,7 @@ class _RoundCardState extends State<_RoundCard> {
                         onMatches: widget.canEdit &&
                                 !_busy &&
                                 matchEnabled(widget.data) &&
+                                !sideFormatOn(widget.data) &&
                                 (status == 'scheduled' || status == 'live')
                             ? () => _editMatches(groups, i)
                             : null,
@@ -863,7 +864,7 @@ class _GroupTile extends StatelessWidget {
                     onPressed: onEdit,
                   ),
           ),
-          if (matchEnabled(round) && (onMatches != null || (data['matches'] as List?)?.isNotEmpty == true))
+          if (matchEnabled(round) && !sideFormatOn(round) && (onMatches != null || (data['matches'] as List?)?.isNotEmpty == true))
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: _GroupMatches(playerIds: playerIds, matches: data['matches'], uid: uid, onEdit: onMatches),
@@ -872,6 +873,12 @@ class _GroupTile extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: GroupSides(playerIds: playerIds, sides: data['teamSides'], onEdit: onSides),
+            ),
+          // In a one-ball round the matches are the sides themselves, paired in the order they are listed.
+          if (matchEnabled(round) && sideFormatOn(round) && ((data['teamSides'] as List?)?.length ?? 0) >= 2)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(((data['teamSides'] as List).length >= 4) ? 'Match play: side 1 plays side 2, side 3 plays side 4.' : 'Match play: side 1 plays side 2.', style: Theme.of(context).textTheme.bodySmall),
             ),
           // A group's own skins game: the people in the group, and the organizers, see and answer it.
           if ((mine || canEdit) && round['status'] != 'cancelled')

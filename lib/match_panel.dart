@@ -542,7 +542,7 @@ class _MatchBoardState extends State<MatchBoard> {
     final segments = [for (final s in (result?['segments'] as List?) ?? const []) Map<String, dynamic>.from(s as Map)];
     final points = result?['points'] as List?;
     final settled = segments.any((s) => s['points'] != null);
-    final strokes = result == null || !setup.net ? null : strokesLine(result, _name);
+    final strokes = result == null || !setup.net ? null : strokesLine(result, _name, sides: [_side(match, 0), _side(match, 1)]);
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.all(12),

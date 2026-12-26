@@ -72,6 +72,12 @@ void main() {
       expect(strokesLine({'strokes': {'a': 0, 'b': 3}}, name), 'Sam gets 3 strokes');
       expect(strokesLine({'strokes': {'a': 0, 'b': 1}}, name), 'Sam gets 1 stroke');
       expect(strokesLine({'strokes': {'a': 0, 'b': 0}}, name), isNull);
+      // A one-ball match: the strokes belong to the side, so its players read as one.
+      String side(String id) => {'a': 'Alex', 'b': 'Sam', 'c': 'Jake', 'd': 'Dana'}[id]!;
+      expect(
+        strokesLine({'strokes': {'a': 0, 'b': 3, 'c': 3, 'd': 0}}, side, sides: [['a', 'd'], ['b', 'c']]),
+        'Sam & Jake get 3 strokes',
+      );
       expect(
         concededHoles({
           'holes': [
