@@ -68,33 +68,70 @@ class _HoleStripState extends State<HoleStrip> {
   @override
   Widget build(BuildContext context) {
     final two = _halves.length > 1;
-    if (!two) return _HalfRow(holes: _halves.first, strip: widget, nav: null);
-    return SizedBox(
-      height: 100,
-      child: PageView(
-        key: const ValueKey('hole-strip-pages'),
-        controller: _page,
-        children: [
-          _HalfRow(holes: _halves[0], strip: widget, nav: _Nav(label: 'Back 9', forward: true, onTap: () => _show(1))),
-          _HalfRow(holes: _halves[1], strip: widget, nav: _Nav(label: 'Front 9', forward: false, onTap: () => _show(0))),
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Everything is sized from the width the row actually gets, so it adapts to the screen: a hole button is a fixed
+        // share of the row and the end button is a larger fixed share, and the type grows and shrinks with its button.
+        final sizes = StripSizes.forWidth(box.maxWidth, twoHalves: two);
+        if (!two) return _HalfRow(holes: _halves.first, strip: widget, nav: null, sizes: sizes);
+        return SizedBox(
+          height: sizes.chipHeight + 34,
+          child: PageView(
+            key: const ValueKey('hole-strip-pages'),
+            controller: _page,
+            children: [
+              _HalfRow(holes: _halves[0], strip: widget, sizes: sizes, nav: _Nav(label: 'BACK 9', range: '${_halves[1].first}–${_halves[1].last} ›', forward: true, onTap: () => _show(1))),
+              _HalfRow(holes: _halves[1], strip: widget, sizes: sizes, nav: _Nav(label: 'FRONT 9', range: '‹ ${_halves[0].first}–${_halves[0].last}', forward: false, onTap: () => _show(0))),
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
+/// The sizes of the row for one screen width. A hole button takes [holeFlex] shares of the row and the end button
+/// [navFlex] shares, so the end button is always about 1.7 hole buttons wide, whatever the screen. Type sizes follow the
+/// width of their own button (within sensible limits) so the words stay readable on a small phone and do not float lost
+/// on a big one.
+class StripSizes {
+  const StripSizes({required this.holeWidth, required this.navWidth, required this.chipHeight});
+
+  static const int holeFlex = 10;
+  static const int navFlex = 17;
+
+  factory StripSizes.forWidth(double width, {required bool twoHalves}) {
+    final shares = 9 * holeFlex + (twoHalves ? navFlex : 0);
+    final unit = width / shares;
+    final hole = unit * holeFlex;
+    return StripSizes(holeWidth: hole, navWidth: unit * navFlex, chipHeight: (hole * 2.0).clamp(58.0, 78.0));
+  }
+
+  final double holeWidth;
+  final double navWidth;
+  final double chipHeight;
+
+  double get number => (holeWidth * 0.5).clamp(13.0, 19.0);
+  double get par => (holeWidth * 0.3).clamp(9.5, 13.0);
+  double get mark => (holeWidth * 0.28).clamp(9.0, 12.0);
+  double get navLabel => (navWidth * 0.23).clamp(11.0, 15.0);
+  double get navRange => (navWidth * 0.19).clamp(10.0, 13.0);
+}
+
 class _Nav {
-  const _Nav({required this.label, required this.forward, required this.onTap});
+  const _Nav({required this.label, required this.range, required this.forward, required this.onTap});
   final String label;
+  final String range; // the holes behind the button, with an arrow pointing the way
   final bool forward; // the button sits on the right and points right; otherwise left
   final VoidCallback onTap;
 }
 
 class _HalfRow extends StatelessWidget {
-  const _HalfRow({required this.holes, required this.strip, required this.nav});
+  const _HalfRow({required this.holes, required this.strip, required this.nav, required this.sizes});
   final List<int> holes;
   final HoleStrip strip;
   final _Nav? nav;
+  final StripSizes sizes;
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +140,7 @@ class _HalfRow extends StatelessWidget {
       final current = h == strip.current;
       final done = strip.done[h] == true;
       return Expanded(
+        flex: StripSizes.holeFlex,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: InkWell(
@@ -110,14 +148,15 @@ class _HalfRow extends StatelessWidget {
             onTap: () => strip.onPick(h),
             child: Container(
               key: ValueKey('hole-chip-$h'),
-              height: 64,
+              height: sizes.chipHeight,
               decoration: BoxDecoration(color: current ? rm.score : (done ? rm.raised : rm.surface), borderRadius: BorderRadius.circular(10)),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('$h', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: current ? rm.onAccent : (done ? rm.text : rm.muted))),
-                  Text('${strip.parOf(h)}', style: TextStyle(fontSize: 10, color: current ? rm.onAccent : rm.muted)),
-                  Text(current ? '●' : (done ? '✓' : ' '), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: current ? rm.onAccent : rm.score)),
+                  // Scaled down rather than wrapped, so a two-digit hole number never splits across two lines.
+                  FittedBox(fit: BoxFit.scaleDown, child: Text('$h', style: TextStyle(fontWeight: FontWeight.w800, fontSize: sizes.number, color: current ? rm.onAccent : (done ? rm.text : rm.muted)))),
+                  Text('${strip.parOf(h)}', style: TextStyle(fontSize: sizes.par, color: current ? rm.onAccent : rm.muted)),
+                  Text(current ? '●' : (done ? '✓' : ' '), style: TextStyle(fontSize: sizes.mark, fontWeight: FontWeight.w800, color: current ? rm.onAccent : rm.score)),
                 ],
               ),
             ),
@@ -127,6 +166,7 @@ class _HalfRow extends StatelessWidget {
     }
 
     Widget navChip(_Nav n) => Expanded(
+      flex: StripSizes.navFlex,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: InkWell(
@@ -134,28 +174,26 @@ class _HalfRow extends StatelessWidget {
           onTap: n.onTap,
           child: Container(
             key: ValueKey('strip-nav-${n.forward ? 'back' : 'front'}'),
-            height: 64,
+            height: sizes.chipHeight,
+            padding: const EdgeInsets.symmetric(horizontal: 3),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: rm.score, width: 1.5)),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(n.forward ? Icons.chevron_right : Icons.chevron_left, size: 16, color: rm.score),
-                // Scaled down rather than wrapped, so FRONT never splits across two lines in the narrow button.
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(n.label.toUpperCase().replaceFirst(' ', '\n'), textAlign: TextAlign.center, style: TextStyle(color: rm.score, fontSize: 9, height: 1.1, fontWeight: FontWeight.w800)),
-                  ),
-                ),
-              ],
+            // Scaled down rather than wrapped, so a label never splits across two lines in the button.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(n.label, key: const ValueKey('strip-nav-label'), style: TextStyle(color: rm.score, fontSize: sizes.navLabel, fontWeight: FontWeight.w800)),
+                  Text(n.range, key: const ValueKey('strip-nav-range'), style: TextStyle(color: rm.score, fontSize: sizes.navRange, fontWeight: FontWeight.w600)),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
 
-    // Hole chips for a short last half (a 14-hole round) keep the same width as a full nine.
+    // A short last half (a 14-hole round) keeps hole buttons the same width as a full nine.
     final pad = 9 - holes.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,7 +206,7 @@ class _HalfRow extends StatelessWidget {
           children: [
             if (nav != null && !nav!.forward) navChip(nav!),
             for (final h in holes) chip(h),
-            for (var i = 0; i < pad; i++) const Expanded(child: SizedBox()),
+            for (var i = 0; i < pad; i++) const Expanded(flex: StripSizes.holeFlex, child: SizedBox()),
             if (nav != null && nav!.forward) navChip(nav!),
           ],
         ),

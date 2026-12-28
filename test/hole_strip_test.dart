@@ -14,6 +14,7 @@ Widget host(int current, List<int> holes, List<int> picked, {Map<int, bool> done
 );
 
 void main() {
+  proportionTests();
   syncTests();
   final eighteen = [for (var h = 1; h <= 18; h++) h];
 
@@ -49,7 +50,7 @@ void main() {
   testWidgets('swiping the row moves it too, and a chip reports its hole', (tester) async {
     final picked = <int>[];
     await tester.pumpWidget(host(3, eighteen, picked));
-    await tester.drag(find.byKey(const ValueKey('hole-strip-pages')), const Offset(-400, 0));
+    await tester.drag(find.byKey(const ValueKey('hole-strip-pages')), const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(find.text('BACK NINE'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('hole-chip-12')));
@@ -83,7 +84,7 @@ void syncTests() {
 
   testWidgets('a new sync token brings the current hole\'s nine back after the row was swiped away', (tester) async {
     await tester.pumpWidget(at(0));
-    await tester.drag(find.byKey(const ValueKey('hole-strip-pages')), const Offset(-400, 0));
+    await tester.drag(find.byKey(const ValueKey('hole-strip-pages')), const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(find.text('BACK NINE'), findsOneWidget); // swiped away from hole 5's nine
     await tester.pumpWidget(at(0));
@@ -93,4 +94,45 @@ void syncTests() {
     await tester.pumpAndSettle();
     expect(find.text('FRONT NINE'), findsOneWidget); // a jump to hole 5 again shows the front nine
   });
+}
+
+void proportionTests() {
+  final eighteen = [for (var h = 1; h <= 18; h++) h];
+  Widget at() => MaterialApp(
+    theme: roundModeTheme(),
+    home: Scaffold(body: HoleStrip(holes: eighteen, current: 5, done: const {}, parOf: (h) => 4, onPick: (_) {})),
+  );
+
+  test('the end button is a fixed share of the row and the type follows its button, within limits', () {
+    final small = StripSizes.forWidth(320, twoHalves: true);
+    final big = StripSizes.forWidth(768, twoHalves: true);
+    expect(small.navWidth / small.holeWidth, closeTo(1.7, 0.001));
+    expect(big.navWidth / big.holeWidth, closeTo(1.7, 0.001));
+    expect(small.navLabel, lessThanOrEqualTo(big.navLabel));
+    expect(small.navLabel, greaterThanOrEqualTo(11)); // never too small to read
+    expect(big.navLabel, lessThanOrEqualTo(15)); // never silly big
+    expect(small.chipHeight, inInclusiveRange(58, 78));
+    // A single nine uses the whole row for its nine buttons.
+    final one = StripSizes.forWidth(375, twoHalves: false);
+    expect(one.holeWidth * 9, closeTo(375, 0.001));
+  });
+
+  for (final width in [360.0, 375.0, 414.0, 768.0]) {
+    testWidgets('at $width px wide the end button is the same share of the row and names the holes behind it', (tester) async {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(at());
+      final nav = tester.getSize(find.byKey(const ValueKey('strip-nav-back')));
+      final hole = tester.getSize(find.byKey(const ValueKey('hole-chip-1')));
+      expect(nav.width / width, inInclusiveRange(0.14, 0.17));
+      expect(nav.width / hole.width, inInclusiveRange(1.6, 1.85));
+      expect(find.text('BACK 9'), findsOneWidget);
+      expect(find.text('10–18 ›'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('strip-nav-back')));
+      await tester.pumpAndSettle();
+      expect(find.text('FRONT 9'), findsOneWidget);
+      expect(find.text('‹ 1–9'), findsOneWidget);
+    });
+  }
 }
