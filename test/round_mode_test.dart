@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:golf_app_client/round_mode/group_scorecard_tab.dart' show PickupLegend, PickupMark;
 import 'package:golf_app_client/round_mode/player_card_sheet.dart';
 import 'package:golf_app_client/round_mode/rm_model.dart';
 import 'package:golf_app_client/round_mode/rm_theme.dart';
@@ -7,6 +8,7 @@ import 'package:golf_app_client/round_mode/scorecard_tab.dart';
 import 'package:golf_app_client/scoring_helpers.dart';
 
 void main() {
+  pickupMarkTests();
   cardFitTests();
   playerCardTests();
   test('score labels name the score and say whether it is good news', () {
@@ -314,5 +316,26 @@ void cardFitTests() {
     expect(find.byKey(const ValueKey('pickup')), findsNothing);
     expect(find.byKey(const ValueKey('pickup-tag')), findsOneWidget);
     expect(find.text('Picked up'), findsOneWidget);
+  });
+}
+
+void pickupMarkTests() {
+  testWidgets('a picked-up hole is a dashed box with a P badge, never a birdie or bogey mark, and the legend explains it', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: roundModeTheme(),
+      home: Scaffold(
+        body: Column(children: const [
+          PickupMark(key: ValueKey('pm'), strokes: 9, size: 34),
+          ScoreMark(strokes: 9, par: 4, color: Colors.white, size: 34), // a real 9 on a par 4 is a double box
+          PickupLegend(),
+        ]),
+      ),
+    ));
+    expect(find.byKey(const ValueKey('pm')), findsOneWidget);
+    expect(find.text('P'), findsNWidgets(2)); // one on the cell, one in the legend
+    expect(find.text('9'), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('mark-double')), findsOneWidget); // only the real score has a double box
+    expect(find.textContaining('not holed out'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

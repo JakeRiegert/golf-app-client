@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../leaderboard_model.dart' show toParText;
 import '../scoring_helpers.dart';
-import 'group_scorecard_tab.dart' show NineTable;
+import 'group_scorecard_tab.dart' show NineTable, PickupLegend;
 import 'rm_model.dart';
 import 'rm_theme.dart';
 
@@ -161,7 +161,7 @@ class PlayerCardSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                 ],
-              if (summary.pickups > 0) Text('* picked up: counted as the number shown', style: TextStyle(color: rm.muted, fontSize: 12)),
+              if (summary.pickups > 0) const PickupLegend(),
             ],
           );
         },

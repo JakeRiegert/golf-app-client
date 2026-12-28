@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -126,6 +128,7 @@ class _GroupScorecardTabState extends State<GroupScorecardTab> {
                   ),
                   const SizedBox(height: 14),
                 ],
+                if (ids.any((id) => (latest[id] ?? const {}).values.any((r) => r.isPickup))) ...[const PickupLegend(), const SizedBox(height: 8)],
                 Text('Tap a score to change it on that hole.', style: TextStyle(color: rm.muted, fontSize: 12)),
                 if (widget.round['status'] == 'live' && ids.contains(widget.uid)) ...[
                   const SizedBox(height: 18),
@@ -264,16 +267,11 @@ class NineTable extends StatelessWidget {
                         child: Center(
                           child: latest[ids[i]]?[h] == null
                               ? Text('·', style: TextStyle(color: rm.line, fontSize: 18, fontWeight: FontWeight.w800))
-                              : Stack(
-                                  clipBehavior: Clip.none,
-                                  alignment: Alignment.center,
-                                  children: [
-                                    ScoreMark(strokes: latest[ids[i]]![h]!.strokes, par: parOf(h), color: rm.text, size: cell - 3),
-                                    // A pickup counts as the number shown but was not holed out: a small star, as the old score tab does.
-                                    if (latest[ids[i]]![h]!.isPickup)
-                                      Positioned(top: -2, right: -1, child: Text('*', key: ValueKey('pickup-${ids[i]}-$h'), style: TextStyle(color: rm.muted, fontSize: 13, fontWeight: FontWeight.w800))),
-                                  ],
-                                ),
+                              : latest[ids[i]]![h]!.isPickup
+                                  // A pickup counts as the number shown but was never holed out, so it never gets a birdie or bogey
+                                  // mark: a dashed box and a P badge say "assigned, not played".
+                                  ? PickupMark(key: ValueKey('pickup-${ids[i]}-$h'), strokes: latest[ids[i]]![h]!.strokes, size: cell - 3)
+                                  : ScoreMark(strokes: latest[ids[i]]![h]!.strokes, par: parOf(h), color: rm.text, size: cell - 3),
                         ),
                       ),
                     ),
@@ -286,6 +284,95 @@ class NineTable extends StatelessWidget {
         // A very narrow screen scrolls sideways rather than squeezing the marks.
         return width > box.maxWidth ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: table) : table;
       },
+    );
+  }
+}
+
+/// The small "P" badge that marks a picked-up hole, on the scorecard cell and in the legend.
+class PickupBadge extends StatelessWidget {
+  const PickupBadge({super.key, required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: rm.skins, shape: BoxShape.circle, border: Border.all(color: rm.surface, width: 1.5)),
+      child: Text('P', style: TextStyle(color: rm.onAccent, fontSize: size * 0.62, fontWeight: FontWeight.w900, height: 1)),
+    );
+  }
+}
+
+/// A picked-up hole on a scorecard: the number inside a dashed box (no birdie or bogey mark, because it was not holed
+/// out) with a [PickupBadge] on the corner. [size] is the cell it has to fit.
+class PickupMark extends StatelessWidget {
+  const PickupMark({super.key, required this.strokes, required this.size});
+  final int strokes;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    final box = size * 0.84;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: Size(box, box),
+            painter: _DashedBoxPainter(color: rm.muted),
+            child: SizedBox(width: box, height: box, child: Center(child: Text('$strokes', style: TextStyle(color: rm.muted, fontSize: size * 0.5, fontWeight: FontWeight.w700, height: 1)))),
+          ),
+          Positioned(top: -size * 0.12, right: -size * 0.14, child: PickupBadge(size: math.max(11.0, size * 0.42))),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashedBoxPainter extends CustomPainter {
+  const _DashedBoxPainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(5)));
+    for (final m in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < m.length) {
+        canvas.drawPath(m.extractPath(d, math.min(d + 3.5, m.length)), paint);
+        d += 6;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBoxPainter old) => old.color != color;
+}
+
+/// The line under a scorecard that explains the P badge. Shown only when a pickup is on the card.
+class PickupLegend extends StatelessWidget {
+  const PickupLegend({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Row(
+      children: [
+        const PickupBadge(size: 16),
+        const SizedBox(width: 8),
+        Expanded(child: Text('Picked up: counts as the number shown, but was not holed out', style: TextStyle(color: rm.muted, fontSize: 12))),
+      ],
     );
   }
 }
