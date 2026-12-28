@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../round_end_panel.dart' show FinishCardButton;
 import '../rounds_section.dart' show playerNameOf;
 import '../scoring_helpers.dart';
 import '../side_score_model.dart' show sideFormatOn;
@@ -126,6 +127,12 @@ class _GroupScorecardTabState extends State<GroupScorecardTab> {
                   const SizedBox(height: 14),
                 ],
                 Text('Tap a score to change it on that hole.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                if (widget.round['status'] == 'live' && ids.contains(widget.uid)) ...[
+                  const SizedBox(height: 18),
+                  Text('Done, or stopping early? Let the organizer know your group\'s card is in.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerLeft, child: FinishCardButton(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: group.id, label: 'Hand card to organizer')),
+                ],
               ],
             );
           },

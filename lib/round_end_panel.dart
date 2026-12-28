@@ -34,11 +34,12 @@ Future<bool> _run(BuildContext context, String name, Map<String, Object?> data, 
 }
 
 class FinishCardButton extends StatefulWidget {
-  const FinishCardButton({super.key, required this.tournamentId, required this.roundId, required this.groupId});
+  const FinishCardButton({super.key, required this.tournamentId, required this.roundId, required this.groupId, this.label = 'Finish card'});
 
   final String tournamentId;
   final String roundId;
   final String groupId;
+  final String label;
 
   @override
   State<FinishCardButton> createState() => _FinishCardButtonState();
@@ -74,7 +75,7 @@ class _FinishCardButtonState extends State<FinishCardButton> {
   Widget build(BuildContext context) => OutlinedButton.icon(
     onPressed: _busy ? null : _finish,
     icon: const Icon(Icons.flag_outlined),
-    label: const Text('Finish card'),
+    label: Text(widget.label),
   );
 }
 

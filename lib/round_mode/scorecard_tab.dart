@@ -8,6 +8,7 @@ import '../round_end_panel.dart' show FinishCardButton;
 import '../rounds_section.dart' show playerNameOf;
 import '../scoring_helpers.dart';
 import 'group_scorecard_tab.dart' show HoleJump;
+import 'hole_strip.dart';
 import '../side_score_model.dart' show sideFormatOn;
 import 'rm_model.dart';
 import 'rm_theme.dart';
@@ -51,11 +52,40 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
     setState(_takeJump);
   }
 
+  // Swiping (or tapping) over to this tab lands on the first hole the group has not saved, unless the SCORECARD tab just
+  // asked for a particular hole.
+  TabController? _tabs;
+  int _lastTab = 0;
+  DateTime? _jumpedAt;
+
+  void _onTab() {
+    final tabs = _tabs;
+    if (tabs == null || tabs.index == _lastTab) return;
+    _lastTab = tabs.index;
+    if (tabs.index != 0) return;
+    final jumped = _jumpedAt;
+    if (jumped != null && DateTime.now().difference(jumped) < const Duration(seconds: 2)) return;
+    setState(() => _hole = null);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tabs = DefaultTabController.maybeOf(context);
+    if (!identical(tabs, _tabs)) {
+      _tabs?.removeListener(_onTab);
+      _tabs = tabs;
+      _lastTab = tabs?.index ?? 0;
+      tabs?.addListener(_onTab);
+    }
+  }
+
   // Applies a hole the SCORECARD tab asked for. Also run when this tab is built, so a request made while the tab was
   // being rebuilt is not lost.
   void _takeJump() {
     if (!widget.jump.pending) return;
     widget.jump.pending = false;
+    _jumpedAt = DateTime.now();
     _groupId = widget.jump.groupId;
     _hole = widget.jump.hole;
   }
@@ -80,6 +110,7 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
   @override
   void dispose() {
     widget.jump.removeListener(_onJump);
+    _tabs?.removeListener(_onTab);
     _hcpSub?.cancel();
     _savedTimer?.cancel();
     super.dispose();
@@ -226,14 +257,21 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                     children: [
                       if (widget.isAdmin && groups.length > 1) _groupPicker(groups, group.id, mine?.id),
-                      _HoleStrip(
+                      HoleStrip(
                         holes: holes,
                         current: hole,
+                        parOf: _parOf,
                         done: {for (final h in holes) h: groupIds.isNotEmpty && groupIds.every((p) => latest[p]?[h] != null)},
                         onPick: (h) => setState(() => _hole = h),
                       ),
                       const SizedBox(height: 14),
-                      _HoleInfo(hole: hole, par: par, yards: _yardsFor(hole), strokeIndex: _strokeIndexOf(hole), noCourse: _pars == null),
+                      Row(
+                        children: [
+                          _RoundButton(key: const ValueKey('hole-prev'), icon: Icons.chevron_left, fill: rm.surface, color: rm.text, onTap: holes.indexOf(hole) > 0 ? () => setState(() => _hole = holes[holes.indexOf(hole) - 1]) : null),
+                          Expanded(child: _HoleInfo(hole: hole, par: par, yards: _yardsFor(hole), strokeIndex: _strokeIndexOf(hole), noCourse: _pars == null)),
+                          _RoundButton(key: const ValueKey('hole-next'), icon: Icons.chevron_right, fill: rm.surface, color: rm.text, onTap: holes.indexOf(hole) < holes.length - 1 ? () => setState(() => _hole = holes[holes.indexOf(hole) + 1]) : null),
+                        ],
+                      ),
                       const SizedBox(height: 10),
                       if (widget.round['status'] == 'finalized')
                         Padding(
@@ -272,8 +310,6 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                           }),
                           onPickup: () => setState(() => _save(playerId, group.id, hole, _maxMode == 'netDoubleBogey' ? par + 2 : _maxOf(hole), 'pickup')),
                         ),
-                      if (widget.round['status'] == 'live' && groupIds.contains(widget.uid))
-                        Align(alignment: Alignment.centerLeft, child: FinishCardButton(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: group.id)),
                     ],
                   ),
                 ),
@@ -284,6 +320,9 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                   // Every player on this hole has a saved score and nothing is waiting to be saved: the job is done.
                   done: changed.isEmpty && groupIds.isNotEmpty && groupIds.every((p) => latest[p]?[hole] != null),
                   hasNext: holes.indexOf(hole) < holes.length - 1,
+                  handIn: widget.round['status'] == 'live' && groupIds.contains(widget.uid)
+                      ? FinishCardButton(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: group.id, label: 'Hand card to organizer')
+                      : null,
                   onNext: () => setState(() => _hole = holes[holes.indexOf(hole) + 1]),
                   note: missing.isNotEmpty && changed.isNotEmpty
                       ? '${missing.length} ${missing.length == 1 ? 'player has' : 'players have'} no score on this hole yet'
@@ -369,47 +408,6 @@ class _Notice extends StatelessWidget {
   }
 }
 
-class _HoleStrip extends StatelessWidget {
-  const _HoleStrip({required this.holes, required this.current, required this.done, required this.onPick});
-  final List<int> holes;
-  final int current;
-  final Map<int, bool> done;
-  final ValueChanged<int> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final rm = context.rm;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final h in holes)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => onPick(h),
-                child: Container(
-                  key: ValueKey('hole-chip-$h'),
-                  width: 36,
-                  height: 48,
-                  decoration: BoxDecoration(color: h == current ? rm.score : (done[h] == true ? rm.raised : rm.surface), borderRadius: BorderRadius.circular(10)),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('$h', style: TextStyle(fontWeight: FontWeight.w800, color: h == current ? rm.onAccent : (done[h] == true ? rm.text : rm.muted))),
-                      Text(h == current ? '●' : (done[h] == true ? '✓' : ' '), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: h == current ? rm.onAccent : rm.score)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _HoleInfo extends StatelessWidget {
   const _HoleInfo({required this.hole, required this.par, required this.yards, required this.strokeIndex, required this.noCourse});
   final int hole;
@@ -421,20 +419,12 @@ class _HoleInfo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rm = context.rm;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Column(
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('HOLE $hole', style: TextStyle(color: rm.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
-              Text('Par $par${yards == null ? '' : ' · $yards yds'}', style: TextStyle(color: rm.text, fontSize: 24, fontWeight: FontWeight.w800)),
-              if (noCourse) Text('No course yet, so par is assumed to be 4.', style: TextStyle(color: rm.muted, fontSize: 11)),
-            ],
-          ),
-        ),
+        Text('HOLE $hole', style: TextStyle(color: rm.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+        Text('Par $par${yards == null ? '' : ' · $yards yds'}', style: TextStyle(color: rm.text, fontSize: 24, fontWeight: FontWeight.w800)),
         if (strokeIndex != null) Text('Stroke index $strokeIndex', style: TextStyle(color: rm.muted, fontSize: 12)),
+        if (noCourse) Text('No course yet, so par is assumed to be 4.', textAlign: TextAlign.center, style: TextStyle(color: rm.muted, fontSize: 11)),
       ],
     );
   }
@@ -679,12 +669,14 @@ class _RoundButton extends StatelessWidget {
 }
 
 class _SaveBar extends StatelessWidget {
-  const _SaveBar({required this.hole, required this.enabled, required this.done, required this.hasNext, required this.onNext, required this.note, required this.noteGood, required this.onSave});
+  const _SaveBar({required this.hole, required this.enabled, required this.done, required this.hasNext, this.handIn, required this.onNext, required this.note, required this.noteGood, required this.onSave});
   final int hole;
   final bool enabled;
   // Every score on this hole is saved and nothing is waiting: show the job as done.
   final bool done;
   final bool hasNext;
+  // Shown under the done bar on the last hole: tells the organizer this group's card is complete.
+  final Widget? handIn;
   final VoidCallback onNext;
   final String? note;
   final bool noteGood;
@@ -711,6 +703,8 @@ class _SaveBar extends StatelessWidget {
                 ],
               ),
             ),
+          if (done && !hasNext && handIn != null)
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: SizedBox(width: double.infinity, height: 48, child: handIn)),
           if (done)
             SizedBox(
               width: double.infinity,
