@@ -7,6 +7,7 @@ import 'package:golf_app_client/round_mode/scorecard_tab.dart';
 import 'package:golf_app_client/scoring_helpers.dart';
 
 void main() {
+  cardFitTests();
   playerCardTests();
   test('score labels name the score and say whether it is good news', () {
     expect(scoreLabel(3, 4), (text: 'Birdie', tone: ScoreTone.great));
@@ -252,5 +253,66 @@ void playerCardTests() {
     final noHcp = summarizeCard(strokes: {1: row(1, 4)}, holesInPlay: [1, 2], parOf: (_) => 4, strokeIndexOf: (_) => null, playingHandicap: null);
     expect(noHcp.net, isNull);
     expect(noHcp.toPar, 0);
+  });
+}
+
+void cardFitTests() {
+  PlayerScoreCard card(String name, {double? height, bool canPickup = true, bool isPickup = false, VoidCallback? onPickup}) => PlayerScoreCard(
+    name: name,
+    initial: name[0],
+    color: Colors.teal,
+    subtitle: '+9 thru 10',
+    value: 4,
+    par: 4,
+    max: 8,
+    height: height,
+    locked: false,
+    canPickup: canPickup,
+    isPickup: isPickup,
+    onMinus: () {},
+    onPlus: () {},
+    onPickup: onPickup ?? () {},
+  );
+
+  test('the card height is a share of the room, within what a thumb and the eye need', () {
+    expect(ScoreCardSizes.heightFor(330, 4), inInclusiveRange(62, 96));
+    expect(ScoreCardSizes.heightFor(330, 4) * 4, lessThan(330)); // four fit in 330
+    expect(ScoreCardSizes.heightFor(900, 2), 96); // a roomy screen does not stretch them forever
+    expect(ScoreCardSizes.heightFor(200, 6), 62); // too many for the room: held at the minimum, and the list scrolls
+  });
+
+  for (final width in [320.0, 360.0, 390.0, 414.0]) {
+    testWidgets('four players share 330 px at $width wide with no overflow and no scrolling', (tester) async {
+      tester.view.physicalSize = Size(width, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final h = ScoreCardSizes.heightFor(330 - 8, 4);
+      await tester.pumpWidget(MaterialApp(
+        theme: roundModeTheme(),
+        home: Scaffold(
+          body: SizedBox(
+            height: 330,
+            child: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [for (final n in ['Alex', 'Sam', 'Jake (you)', 'Dana']) card(n, height: h)]),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull);
+      final bottom = tester.getBottomLeft(find.text('Dana')).dy;
+      expect(bottom, lessThan(330)); // the last player is on screen without scrolling
+      expect(find.byKey(const ValueKey('pickup')), findsNWidgets(4));
+      // Buttons stay big enough to tap.
+      expect(tester.getSize(find.byKey(const ValueKey('plus')).first).width, greaterThanOrEqualTo(36));
+    });
+  }
+
+  testWidgets('Pickup is a button beside the standing, and a picked-up hole shows a tag instead', (tester) async {
+    var pickups = 0;
+    await tester.pumpWidget(MaterialApp(theme: roundModeTheme(), home: Scaffold(body: card('Alex', onPickup: () => pickups++))));
+    await tester.tap(find.byKey(const ValueKey('pickup')));
+    expect(pickups, 1);
+    await tester.pumpWidget(MaterialApp(theme: roundModeTheme(), home: Scaffold(body: card('Alex', canPickup: false, isPickup: true))));
+    expect(find.byKey(const ValueKey('pickup')), findsNothing);
+    expect(find.byKey(const ValueKey('pickup-tag')), findsOneWidget);
+    expect(find.text('Picked up'), findsOneWidget);
   });
 }

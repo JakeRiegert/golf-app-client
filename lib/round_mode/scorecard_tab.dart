@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -258,9 +259,11 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
             final missing = [for (final p in groupIds) if (_draft['$p|$hole'] == null && latest[p]?[hole] == null && !suggested.contains(p)) p];
             return Column(
               children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                // The hole and its nine stay put at the top; the players share whatever height is left, so a normal group
+                // fits without scrolling and a big one scrolls inside its own area.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: Column(
                     children: [
                       if (widget.isAdmin && groups.length > 1) _groupPicker(groups, group.id, mine?.id),
                       HoleStrip(
@@ -271,7 +274,7 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                         done: {for (final h in holes) h: groupIds.isNotEmpty && groupIds.every((p) => latest[p]?[h] != null)},
                         onPick: (h) => setState(() => _hole = h),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           _RoundButton(key: const ValueKey('hole-prev'), icon: Icons.chevron_left, fill: rm.surface, color: rm.text, onTap: holes.indexOf(hole) > 0 ? () => setState(() => _hole = holes[holes.indexOf(hole) - 1]) : null),
@@ -279,45 +282,60 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                           _RoundButton(key: const ValueKey('hole-next'), icon: Icons.chevron_right, fill: rm.surface, color: rm.text, onTap: holes.indexOf(hole) < holes.length - 1 ? () => setState(() => _hole = holes[holes.indexOf(hole) + 1]) : null),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 6),
                       if (widget.round['status'] == 'finalized')
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Text('This round has ended. Only the organizer can change scores now.', style: TextStyle(color: rm.muted, fontSize: 12)),
                         ),
-                      for (final playerId in groupIds)
-                        _PlayerCardLoader(
-                          key: ValueKey('$playerId|$hole'),
-                          playerId: playerId,
-                          isMe: playerId == widget.uid,
-                          par: par,
-                          max: _maxOf(hole),
-                          saved: latest[playerId]?[hole],
-                          draft: _draft['$playerId|$hole'],
-                          expected: _expectedFor(playerId, hole),
-                          totalLine: () {
-                            final t = totalFor(latest[playerId]);
-                            return thruLine(t.holes, t.strokes, parOfScoredHoles(latest[playerId], _pars ?? [for (var i = 0; i < 18; i++) 4]));
-                          }(),
-                          state: _stateOf(subs, playerId, hole, latest[playerId]?[hole]),
-                          locked: locked,
-                          noPickups: _maxMode == 'none',
-                          onStep: (delta) => setState(() {
-                            final current = _draft['$playerId|$hole'] ?? latest[playerId]?[hole]?.strokes ?? _expectedFor(playerId, hole);
-                            final next = stepScore(current, par, delta, max: _maxOf(hole));
-                            if (next != null) {
-                              final s = latest[playerId]?[hole];
-                              // Stepping back to the number already saved is no change: drop the draft so the tick returns.
-                              if (s != null && !s.isPickup && s.strokes == next) {
-                                _draft.remove('$playerId|$hole');
-                              } else {
-                                _draft['$playerId|$hole'] = next;
-                              }
-                            }
-                          }),
-                          onPickup: () => setState(() => _save(playerId, group.id, hole, _maxMode == 'netDoubleBogey' ? par + 2 : _maxOf(hole), 'pickup')),
-                        ),
                     ],
+                  ),
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final n = groupIds.isEmpty ? 1 : groupIds.length;
+                      final room = box.maxHeight - 8;
+                      final cardHeight = ScoreCardSizes.heightFor(room, n);
+                      return ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                        children: [
+                              for (final playerId in groupIds)
+                                _PlayerCardLoader(
+                                  height: cardHeight,
+                                  key: ValueKey('$playerId|$hole'),
+                                  playerId: playerId,
+                                  isMe: playerId == widget.uid,
+                                  par: par,
+                                  max: _maxOf(hole),
+                                  saved: latest[playerId]?[hole],
+                                  draft: _draft['$playerId|$hole'],
+                                  expected: _expectedFor(playerId, hole),
+                                  totalLine: () {
+                                    final t = totalFor(latest[playerId]);
+                                    return thruLine(t.holes, t.strokes, parOfScoredHoles(latest[playerId], _pars ?? [for (var i = 0; i < 18; i++) 4]));
+                                  }(),
+                                  state: _stateOf(subs, playerId, hole, latest[playerId]?[hole]),
+                                  locked: locked,
+                                  noPickups: _maxMode == 'none',
+                                  onStep: (delta) => setState(() {
+                                    final current = _draft['$playerId|$hole'] ?? latest[playerId]?[hole]?.strokes ?? _expectedFor(playerId, hole);
+                                    final next = stepScore(current, par, delta, max: _maxOf(hole));
+                                    if (next != null) {
+                                      final s = latest[playerId]?[hole];
+                                      // Stepping back to the number already saved is no change: drop the draft so the tick returns.
+                                      if (s != null && !s.isPickup && s.strokes == next) {
+                                        _draft.remove('$playerId|$hole');
+                                      } else {
+                                        _draft['$playerId|$hole'] = next;
+                                      }
+                                    }
+                                  }),
+                                  onPickup: () => setState(() => _save(playerId, group.id, hole, _maxMode == 'netDoubleBogey' ? par + 2 : _maxOf(hole), 'pickup')),
+                                ),
+                        ],
+                      );
+                    },
                   ),
                 ),
                 if (!locked)
@@ -428,9 +446,8 @@ class _HoleInfo extends StatelessWidget {
     final rm = context.rm;
     return Column(
       children: [
-        Text('HOLE $hole', style: TextStyle(color: rm.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+        Text('HOLE $hole${strokeIndex == null ? '' : ' · STROKE INDEX $strokeIndex'}', style: TextStyle(color: rm.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
         Text('Par $par${yards == null ? '' : ' · $yards yds'}', style: TextStyle(color: rm.text, fontSize: 24, fontWeight: FontWeight.w800)),
-        if (strokeIndex != null) Text('Stroke index $strokeIndex', style: TextStyle(color: rm.muted, fontSize: 12)),
         if (noCourse) Text('No course yet, so par is assumed to be 4.', textAlign: TextAlign.center, style: TextStyle(color: rm.muted, fontSize: 11)),
       ],
     );
@@ -453,8 +470,10 @@ class _PlayerCardLoader extends StatelessWidget {
     required this.noPickups,
     required this.onStep,
     required this.onPickup,
+    this.height,
   });
 
+  final double? height;
   final String playerId;
   final bool isMe;
   final int par;
@@ -474,6 +493,7 @@ class _PlayerCardLoader extends StatelessWidget {
     return FutureBuilder<String>(
       future: playerNameOf(playerId),
       builder: (context, snap) => PlayerScoreCard(
+        height: height,
         name: '${snap.data ?? '...'}${isMe ? ' (you)' : ''}',
         initial: (snap.data ?? '?').characters.first.toUpperCase(),
         color: avatarColorFor(playerId, context.rm),
@@ -512,12 +532,16 @@ class PlayerScoreCard extends StatelessWidget {
     required this.onMinus,
     required this.onPlus,
     required this.onPickup,
+    this.height,
     this.isPickup = false,
     this.suggested = false,
     this.confirmed = false,
     this.stateText,
     this.stateBad = false,
   });
+
+  // The height this card is given when the list shares the screen between players; null is a natural height.
+  final double? height;
 
   final String name;
   final String initial;
@@ -543,82 +567,175 @@ class PlayerScoreCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final rm = context.rm;
     final v = value;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      decoration: BoxDecoration(color: rm.surface, borderRadius: BorderRadius.circular(18)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    // One compact row: avatar, name with the standing and the Pickup button under it, then minus / score / plus. Every
+    // size comes from the width of the card and the height it was given, so the card fits whatever screen it is on.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final s = ScoreCardSizes.forCard(width: box.maxWidth, height: height);
+        final pill = isPickup || canPickup;
+        return Container(
+          margin: EdgeInsets.only(bottom: s.gap),
+          padding: EdgeInsets.symmetric(horizontal: s.pad, vertical: 6),
+          constraints: BoxConstraints(minHeight: s.cardHeight),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: rm.surface, borderRadius: BorderRadius.circular(16)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Stack(
-                clipBehavior: Clip.none,
+              Row(
                 children: [
-                  CircleAvatar(radius: 21, backgroundColor: color, child: Text(initial, style: TextStyle(color: rm.onAccent, fontWeight: FontWeight.w800, fontSize: 18))),
-                  if (confirmed)
-                    Positioned(
-                      right: -3,
-                      bottom: -3,
-                      child: Container(
-                        key: const ValueKey('confirmed'),
-                        width: 18,
-                        height: 18,
-                        decoration: BoxDecoration(color: rm.score, shape: BoxShape.circle, border: Border.all(color: rm.surface, width: 2)),
-                        child: Icon(Icons.check, size: 11, color: rm.onAccent),
-                      ),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      CircleAvatar(radius: s.avatar, backgroundColor: color, child: Text(initial, style: TextStyle(color: rm.onAccent, fontWeight: FontWeight.w800, fontSize: s.avatar * 0.86))),
+                      if (confirmed)
+                        Positioned(
+                          right: -3,
+                          bottom: -3,
+                          child: Container(
+                            key: const ValueKey('confirmed'),
+                            width: 17,
+                            height: 17,
+                            decoration: BoxDecoration(color: rm.score, shape: BoxShape.circle, border: Border.all(color: rm.surface, width: 2)),
+                            child: Icon(Icons.check, size: 10, color: rm.onAccent),
+                          ),
+                        ),
+                    ],
+                  ),
+                  SizedBox(width: s.pad * 0.8),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: s.pad * 0.5),
+                      child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: rm.text, fontSize: s.name, fontWeight: FontWeight.w700)),
+                        // Scaled down rather than cut, so the standing and the button always show whole.
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // A common minimum width, so the Pickup buttons line up from one player to the next.
+                              ConstrainedBox(constraints: BoxConstraints(minWidth: s.sub * 5.8), child: Text(subtitle, style: TextStyle(color: rm.muted, fontSize: s.sub))),
+                              if (pill) SizedBox(width: s.pad * 0.7),
+                              if (isPickup)
+                                Container(
+                                  key: const ValueKey('pickup-tag'),
+                                  height: s.pill,
+                                  padding: EdgeInsets.symmetric(horizontal: s.pill * 0.45),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(color: rm.raised, borderRadius: BorderRadius.circular(s.pill)),
+                                  child: Text('Picked up', style: TextStyle(color: rm.muted, fontSize: s.pillText, fontWeight: FontWeight.w700)),
+                                )
+                              else if (canPickup)
+                                Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    key: const ValueKey('pickup'),
+                                    borderRadius: BorderRadius.circular(s.pill),
+                                    onTap: onPickup,
+                                    child: Container(
+                                      height: s.pill,
+                                      padding: EdgeInsets.symmetric(horizontal: s.pill * 0.5),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(s.pill), border: Border.all(color: rm.muted.withValues(alpha: 0.7), width: 1.2)),
+                                      child: Text('Pickup', style: TextStyle(color: rm.text, fontSize: s.pillText, fontWeight: FontWeight.w700)),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
+                    ),
+                  ),
+                  if (locked)
+                    SizedBox(width: s.button, height: s.button)
+                  else
+                    _RoundButton(key: const ValueKey('minus'), icon: Icons.remove, fill: rm.raised, color: rm.text, size: s.button, onTap: v != null && v <= 1 ? null : onMinus),
+                  SizedBox(
+                    width: s.scoreWidth,
+                    child: Center(child: ScoreMark(strokes: v, par: par, size: s.mark, color: v == null || suggested ? rm.muted : rm.text)),
+                  ),
+                  if (locked)
+                    SizedBox(width: s.button, height: s.button)
+                  else
+                    _RoundButton(key: const ValueKey('plus'), icon: Icons.add, fill: rm.score, color: rm.onAccent, size: s.button, onTap: v != null && v >= max ? null : onPlus),
                 ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, overflow: TextOverflow.ellipsis, style: TextStyle(color: rm.text, fontSize: 18, fontWeight: FontWeight.w700)),
-                    Text(subtitle, style: TextStyle(color: rm.muted, fontSize: 11)),
-                  ],
+              if (stateText != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(stateText!, style: TextStyle(color: stateBad ? rm.bogey : rm.skins, fontSize: 12)),
                 ),
-              ),
-              if (locked)
-                const SizedBox(width: 48, height: 48)
-              else
-                _RoundButton(key: const ValueKey('minus'), icon: Icons.remove, fill: rm.raised, color: rm.text, onTap: v != null && v <= 1 ? null : onMinus),
-              SizedBox(
-                width: 66,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ScoreMark(strokes: v, par: par, color: v == null || suggested ? rm.muted : rm.text),
-                    if (isPickup) Text('Pickup', style: TextStyle(color: rm.muted, fontSize: 10, fontWeight: FontWeight.w600)),
-                  ],
-                ),
-              ),
-              if (locked)
-                const SizedBox(width: 48, height: 48)
-              else
-                _RoundButton(key: const ValueKey('plus'), icon: Icons.add, fill: rm.score, color: rm.onAccent, onTap: v != null && v >= max ? null : onPlus),
             ],
           ),
-          if (canPickup)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                key: const ValueKey('pickup'),
-                onPressed: onPickup,
-                style: TextButton.styleFrom(foregroundColor: rm.muted, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
-                child: const Text('Pickup', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              ),
-            ),
-          if (stateText != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(stateText!, style: TextStyle(color: stateBad ? rm.bogey : rm.skins, fontSize: 12)),
-            ),
-        ],
-      ),
+        );
+      },
     );
   }
+}
+
+/// The sizes inside one player card. [width] is the width the card gets and [height] the height it was given (null means
+/// a natural height). Buttons and type are shares of those, kept inside limits that stay tappable and readable.
+class ScoreCardSizes {
+  const ScoreCardSizes({
+    required this.cardHeight,
+    required this.gap,
+    required this.pad,
+    required this.avatar,
+    required this.name,
+    required this.sub,
+    required this.pill,
+    required this.pillText,
+    required this.button,
+    required this.scoreWidth,
+    required this.mark,
+  });
+
+  factory ScoreCardSizes.forCard({required double width, double? height}) {
+    final h = height ?? 68;
+    final button = math.min(width * 0.13, h * 0.7).clamp(36.0, 50.0);
+    final scoreWidth = (width * 0.15).clamp(40.0, 60.0);
+    final pill = (h * 0.38).clamp(24.0, 30.0);
+    return ScoreCardSizes(
+      cardHeight: h,
+      gap: (h * 0.11).clamp(6.0, 10.0),
+      pad: (width * 0.035).clamp(10.0, 14.0),
+      avatar: (h * 0.3).clamp(17.0, 23.0),
+      name: (h * 0.27).clamp(15.0, 19.0),
+      sub: (h * 0.17).clamp(11.0, 13.0),
+      pill: pill,
+      pillText: (pill * 0.46).clamp(11.0, 13.0),
+      button: button,
+      scoreWidth: scoreWidth,
+      mark: math.min(scoreWidth, h * 0.74).clamp(34.0, 50.0),
+    );
+  }
+
+  /// The height each of [n] cards gets when they share [room]: never taller than looks good, never shorter than a
+  /// thumb needs (past that the list scrolls). The gap between cards comes out of the same share.
+  static double heightFor(double room, int n) {
+    final share = room / n;
+    return (share - (share * 0.1).clamp(6.0, 10.0)).clamp(62.0, 96.0);
+  }
+
+  final double cardHeight;
+  final double gap;
+  final double pad;
+  final double avatar;
+  final double name;
+  final double sub;
+  final double pill;
+  final double pillText;
+  final double button;
+  final double scoreWidth;
+  final double mark;
 }
 
 /// A score as a scorecard writes it: the number, with a circle (birdie), two circles (eagle), a box (bogey) or two
@@ -658,11 +775,12 @@ class ScoreMark extends StatelessWidget {
 }
 
 class _RoundButton extends StatelessWidget {
-  const _RoundButton({super.key, required this.icon, required this.fill, required this.color, required this.onTap});
+  const _RoundButton({super.key, required this.icon, required this.fill, required this.color, required this.onTap, this.size = 44});
   final IconData icon;
   final Color fill;
   final Color color;
   final VoidCallback? onTap;
+  final double size;
 
   @override
   Widget build(BuildContext context) => Opacity(
@@ -670,7 +788,7 @@ class _RoundButton extends StatelessWidget {
     child: Material(
       color: fill,
       shape: const CircleBorder(),
-      child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: SizedBox(width: 44, height: 44, child: Icon(icon, color: color, size: 24))),
+      child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: SizedBox(width: size, height: size, child: Icon(icon, color: color, size: size * 0.55))),
     ),
   );
 }
