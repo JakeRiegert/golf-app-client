@@ -57,6 +57,8 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
   TabController? _tabs;
   int _lastTab = 0;
   DateTime? _jumpedAt;
+  // Bumped whenever the tab is arrived at or asked for a hole, so the nine row shows the right nine.
+  int _stripSync = 0;
 
   void _onTab() {
     final tabs = _tabs;
@@ -65,7 +67,10 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
     if (tabs.index != 0) return;
     final jumped = _jumpedAt;
     if (jumped != null && DateTime.now().difference(jumped) < const Duration(seconds: 2)) return;
-    setState(() => _hole = null);
+    setState(() {
+      _hole = null;
+      _stripSync++;
+    });
   }
 
   @override
@@ -86,6 +91,7 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
     if (!widget.jump.pending) return;
     widget.jump.pending = false;
     _jumpedAt = DateTime.now();
+    _stripSync++;
     _groupId = widget.jump.groupId;
     _hole = widget.jump.hole;
   }
@@ -261,6 +267,7 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                         holes: holes,
                         current: hole,
                         parOf: _parOf,
+                        syncToken: _stripSync,
                         done: {for (final h in holes) h: groupIds.isNotEmpty && groupIds.every((p) => latest[p]?[h] != null)},
                         onPick: (h) => setState(() => _hole = h),
                       ),

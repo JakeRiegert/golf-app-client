@@ -24,7 +24,7 @@ int halfOf(List<List<int>> halves, int hole) {
 }
 
 class HoleStrip extends StatefulWidget {
-  const HoleStrip({super.key, required this.holes, required this.current, required this.done, required this.parOf, required this.onPick});
+  const HoleStrip({super.key, required this.holes, required this.current, required this.done, required this.parOf, required this.onPick, this.syncToken = 0});
 
   final List<int> holes;
   final int current;
@@ -32,6 +32,9 @@ class HoleStrip extends StatefulWidget {
   final Map<int, bool> done;
   final int Function(int hole) parOf;
   final ValueChanged<int> onPick;
+  // A new number means "show the current hole's nine again", even if the hole itself did not change (the tab was left and
+  // come back to, or the scorecard asked for a hole), because you may have swiped the row to the other nine in between.
+  final int syncToken;
 
   @override
   State<HoleStrip> createState() => _HoleStripState();
@@ -46,7 +49,7 @@ class _HoleStripState extends State<HoleStrip> {
     super.didUpdateWidget(old);
     // The hole changed (arrows, Save, a jump from the scorecard): bring its half into view. Swiping the row alone does not
     // change the hole, so it is never pulled back.
-    if (old.current != widget.current && _page.hasClients) {
+    if ((old.current != widget.current || old.syncToken != widget.syncToken) && _page.hasClients) {
       final want = halfOf(_halves, widget.current);
       if ((_page.page ?? want).round() != want) {
         _page.animateToPage(want, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);

@@ -14,6 +14,7 @@ Widget host(int current, List<int> holes, List<int> picked, {Map<int, bool> done
 );
 
 void main() {
+  syncTests();
   final eighteen = [for (var h = 1; h <= 18; h++) h];
 
   test('which half a hole is in, and what the half is called', () {
@@ -70,5 +71,26 @@ void main() {
     expect(find.text('FRONT NINE'), findsOneWidget);
     expect(find.byKey(const ValueKey('strip-nav-back')), findsNothing);
     expect(find.byKey(const ValueKey('strip-nav-front')), findsNothing);
+  });
+}
+
+void syncTests() {
+  final eighteen = [for (var h = 1; h <= 18; h++) h];
+  Widget at(int token) => MaterialApp(
+    theme: roundModeTheme(),
+    home: Scaffold(body: HoleStrip(holes: eighteen, current: 5, done: const {}, parOf: (h) => 4, onPick: (_) {}, syncToken: token)),
+  );
+
+  testWidgets('a new sync token brings the current hole\'s nine back after the row was swiped away', (tester) async {
+    await tester.pumpWidget(at(0));
+    await tester.drag(find.byKey(const ValueKey('hole-strip-pages')), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('BACK NINE'), findsOneWidget); // swiped away from hole 5's nine
+    await tester.pumpWidget(at(0));
+    await tester.pumpAndSettle();
+    expect(find.text('BACK NINE'), findsOneWidget); // same hole, same token: it is left where you put it
+    await tester.pumpWidget(at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('FRONT NINE'), findsOneWidget); // a jump to hole 5 again shows the front nine
   });
 }
