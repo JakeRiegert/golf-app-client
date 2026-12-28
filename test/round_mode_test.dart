@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:golf_app_client/round_mode/player_card_sheet.dart';
 import 'package:golf_app_client/round_mode/rm_model.dart';
 import 'package:golf_app_client/round_mode/rm_theme.dart';
 import 'package:golf_app_client/round_mode/scorecard_tab.dart';
+import 'package:golf_app_client/scoring_helpers.dart';
 
 void main() {
+  playerCardTests();
   test('score labels name the score and say whether it is good news', () {
     expect(scoreLabel(3, 4), (text: 'Birdie', tone: ScoreTone.great));
     expect(scoreLabel(4, 4).text, 'Par');
@@ -219,5 +222,35 @@ void main() {
     )));
     expect(find.text('Not saved: over the maximum'), findsOneWidget);
     expect(find.text('9'), findsOneWidget);
+  });
+}
+
+// Player card sheet: what a card adds up to.
+void playerCardTests() {
+  ScoreRow row(int hole, int strokes, {String kind = 'played'}) => ScoreRow(playerId: 'p', hole: hole, strokes: strokes, kind: kind, clientTime: 1);
+
+  test('card summary: gross, score against par, net after handicap strokes, pickups', () {
+    // Four holes in play, par 4 each, stroke index 1..4; a playing handicap of 2 gets a stroke on holes 1 and 2.
+    final s = summarizeCard(
+      strokes: {1: row(1, 5), 2: row(2, 4), 3: row(3, 6, kind: 'pickup')},
+      holesInPlay: [1, 2, 3, 4],
+      parOf: (_) => 4,
+      strokeIndexOf: (h) => h,
+      playingHandicap: 2,
+    );
+    expect(s.holesPlayed, 3);
+    expect(s.gross, 15);
+    expect(s.toPar, 3);
+    expect(s.net, 13); // 15 less the strokes on holes 1 and 2
+    expect(s.pickups, 1);
+  });
+
+  test('card summary: no score yet, and no net without a handicap', () {
+    final none = summarizeCard(strokes: {}, holesInPlay: [1, 2], parOf: (_) => 4, strokeIndexOf: (_) => null, playingHandicap: 5);
+    expect(none.holesPlayed, 0);
+    expect(none.gross, isNull);
+    final noHcp = summarizeCard(strokes: {1: row(1, 4)}, holesInPlay: [1, 2], parOf: (_) => 4, strokeIndexOf: (_) => null, playingHandicap: null);
+    expect(noHcp.net, isNull);
+    expect(noHcp.toPar, 0);
   });
 }

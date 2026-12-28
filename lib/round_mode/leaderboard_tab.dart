@@ -7,6 +7,7 @@ import '../rounds_section.dart' show playerNameOf;
 import '../side_score_model.dart' show sideFormatOn;
 import '../side_score_panel.dart' show RoundSidePanel;
 import '../stableford_panel.dart' show RoundStablefordPanel;
+import 'player_card_sheet.dart';
 import 'rm_theme.dart';
 
 // The Leaderboard tab: the whole field. Stroke play is drawn here, from the same standings document the server keeps
@@ -82,7 +83,16 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
                         final list = names.data;
                         if (list == null) return const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator());
                         return Column(
-                          children: [for (var i = 0; i < entries.length; i++) _Row(entry: entries[i], name: list[i], mine: entries[i].playerId == widget.uid, net: view == LeaderboardView.net)],
+                          children: [
+                            for (var i = 0; i < entries.length; i++)
+                              _Row(
+                                entry: entries[i],
+                                name: list[i],
+                                mine: entries[i].playerId == widget.uid,
+                                net: view == LeaderboardView.net,
+                                onTap: () => showPlayerCard(context, tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, playerId: entries[i].playerId, name: list[i], playingHandicap: entries[i].playingHandicap, assumed: entries[i].assumed),
+                              ),
+                          ],
                         );
                       },
                     ),
@@ -120,11 +130,12 @@ class _Pill extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.entry, required this.name, required this.mine, required this.net});
+  const _Row({required this.entry, required this.name, required this.mine, required this.net, required this.onTap});
   final LeaderboardEntry entry;
   final String name;
   final bool mine;
   final bool net;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -132,11 +143,18 @@ class _Row extends StatelessWidget {
     final toPar = entry.toPar;
     final scoreText = entry.noHandicap ? 'no hcp' : toParText(toPar);
     final scoreColor = entry.noHandicap || toPar == null ? rm.muted : (toPar < 0 ? rm.score : (toPar == 0 ? rm.text : rm.bogey));
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: mine ? rm.raised : rm.surface, borderRadius: BorderRadius.circular(14)),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: mine ? rm.raised : rm.surface,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: ValueKey('lb-row-${entry.playerId}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
         children: [
           SizedBox(width: 26, child: Text(rankLabel(entry.rank, entry.tied, incomplete: entry.incomplete), textAlign: TextAlign.center, style: TextStyle(color: rm.muted, fontWeight: FontWeight.w700))),
           const SizedBox(width: 8),
@@ -155,7 +173,12 @@ class _Row extends StatelessWidget {
             ),
           ),
           Text(scoreText, style: TextStyle(color: scoreColor, fontWeight: FontWeight.w800, fontSize: 20)),
+          const SizedBox(width: 4),
+          Icon(Icons.chevron_right, color: rm.muted, size: 20),
         ],
+            ),
+          ),
+        ),
       ),
     );
   }

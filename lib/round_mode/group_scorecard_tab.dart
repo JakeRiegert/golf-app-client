@@ -112,7 +112,7 @@ class _GroupScorecardTabState extends State<GroupScorecardTab> {
               children: [
                 if (widget.isAdmin && groups.length > 1) _picker(groups, group.id, mine?.id),
                 for (var c = 0; c < chunks.length; c++) ...[
-                  _NineTable(
+                  NineTable(
                     holes: chunks[c],
                     totalLabel: chunks.length == 1 ? null : (c == 0 ? 'OUT' : 'IN'),
                     grandTotal: c == chunks.length - 1,
@@ -172,8 +172,9 @@ class _Quiet extends StatelessWidget {
 }
 
 /// One half of the card: hole numbers, par, and a row per player.
-class _NineTable extends StatelessWidget {
-  const _NineTable({
+class NineTable extends StatelessWidget {
+  const NineTable({
+    super.key,
     required this.holes,
     required this.totalLabel,
     required this.grandTotal,
@@ -193,7 +194,8 @@ class _NineTable extends StatelessWidget {
   final List<String> names;
   final Map<String, Map<int, ScoreRow>> latest;
   final int Function(int hole) parOf;
-  final ValueChanged<int> onTap;
+  // Null makes the table read-only (the player card sheet).
+  final ValueChanged<int>? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -247,7 +249,7 @@ class _NineTable extends StatelessWidget {
                   ),
                   for (final h in holes)
                     InkWell(
-                      onTap: () => onTap(h),
+                      onTap: onTap == null ? null : () => onTap!(h),
                       child: SizedBox(
                         key: ValueKey('cell-${ids[i]}-$h'),
                         width: cell,
