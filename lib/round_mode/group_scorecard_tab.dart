@@ -16,9 +16,12 @@ import 'scorecard_tab.dart' show ScoreMark;
 class HoleJump extends ChangeNotifier {
   int? hole;
   String? groupId;
+  // True from the request until the HOLE tab has applied it.
+  bool pending = false;
   void jump(int hole, String groupId) {
     this.hole = hole;
     this.groupId = groupId;
+    pending = true;
     notifyListeners();
   }
 }
@@ -252,7 +255,16 @@ class _NineTable extends StatelessWidget {
                         child: Center(
                           child: latest[ids[i]]?[h] == null
                               ? Text('·', style: TextStyle(color: rm.line, fontSize: 18, fontWeight: FontWeight.w800))
-                              : ScoreMark(strokes: latest[ids[i]]![h]!.strokes, par: parOf(h), color: rm.text, size: cell - 3),
+                              : Stack(
+                                  clipBehavior: Clip.none,
+                                  alignment: Alignment.center,
+                                  children: [
+                                    ScoreMark(strokes: latest[ids[i]]![h]!.strokes, par: parOf(h), color: rm.text, size: cell - 3),
+                                    // A pickup counts as the number shown but was not holed out: a small star, as the old score tab does.
+                                    if (latest[ids[i]]![h]!.isPickup)
+                                      Positioned(top: -2, right: -1, child: Text('*', key: ValueKey('pickup-${ids[i]}-$h'), style: TextStyle(color: rm.muted, fontSize: 13, fontWeight: FontWeight.w800))),
+                                  ],
+                                ),
                         ),
                       ),
                     ),

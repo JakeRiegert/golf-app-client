@@ -48,15 +48,22 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _hcpSub;
 
   void _onJump() {
-    setState(() {
-      _groupId = widget.jump.groupId;
-      _hole = widget.jump.hole;
-    });
+    setState(_takeJump);
+  }
+
+  // Applies a hole the SCORECARD tab asked for. Also run when this tab is built, so a request made while the tab was
+  // being rebuilt is not lost.
+  void _takeJump() {
+    if (!widget.jump.pending) return;
+    widget.jump.pending = false;
+    _groupId = widget.jump.groupId;
+    _hole = widget.jump.hole;
   }
 
   @override
   void initState() {
     super.initState();
+    _takeJump();
     widget.jump.addListener(_onJump);
     _hcpSub = _round.collection('standings').doc('strokePlay').snapshots().listen((snap) {
       final rows = snap.data()?['rows'];
@@ -172,6 +179,7 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    _takeJump();
     final rm = context.rm;
     if (sideFormatOn(widget.round)) {
       return _Notice(
@@ -252,7 +260,15 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                           onStep: (delta) => setState(() {
                             final current = _draft['$playerId|$hole'] ?? latest[playerId]?[hole]?.strokes ?? _expectedFor(playerId, hole);
                             final next = stepScore(current, par, delta, max: _maxOf(hole));
-                            if (next != null) _draft['$playerId|$hole'] = next;
+                            if (next != null) {
+                              final s = latest[playerId]?[hole];
+                              // Stepping back to the number already saved is no change: drop the draft so the tick returns.
+                              if (s != null && !s.isPickup && s.strokes == next) {
+                                _draft.remove('$playerId|$hole');
+                              } else {
+                                _draft['$playerId|$hole'] = next;
+                              }
+                            }
                           }),
                           onPickup: () => setState(() => _save(playerId, group.id, hole, _maxMode == 'netDoubleBogey' ? par + 2 : _maxOf(hole), 'pickup')),
                         ),
@@ -261,6 +277,7 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                     ],
                   ),
                 ),
+                if (!locked)
                 _SaveBar(
                   hole: hole,
                   enabled: !locked && changed.isNotEmpty,
@@ -566,7 +583,10 @@ class PlayerScoreCard extends StatelessWidget {
                   ],
                 ),
               ),
-              _RoundButton(key: const ValueKey('minus'), icon: Icons.remove, fill: rm.raised, color: rm.text, onTap: locked || (v != null && v <= 1) ? null : onMinus),
+              if (locked)
+                const SizedBox(width: 48, height: 48)
+              else
+                _RoundButton(key: const ValueKey('minus'), icon: Icons.remove, fill: rm.raised, color: rm.text, onTap: v != null && v <= 1 ? null : onMinus),
               SizedBox(
                 width: 66,
                 child: Column(
@@ -577,7 +597,10 @@ class PlayerScoreCard extends StatelessWidget {
                   ],
                 ),
               ),
-              _RoundButton(key: const ValueKey('plus'), icon: Icons.add, fill: rm.score, color: rm.onAccent, onTap: locked || (v != null && v >= max) ? null : onPlus),
+              if (locked)
+                const SizedBox(width: 48, height: 48)
+              else
+                _RoundButton(key: const ValueKey('plus'), icon: Icons.add, fill: rm.score, color: rm.onAccent, onTap: v != null && v >= max ? null : onPlus),
             ],
           ),
           if (canPickup)

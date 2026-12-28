@@ -193,8 +193,9 @@ void main() {
       onPickup: () => taps++,
     )));
     expect(find.text('–'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('plus')));
-    await tester.tap(find.byKey(const ValueKey('minus')));
+    // A locked card shows no buttons at all.
+    expect(find.byKey(const ValueKey('plus')), findsNothing);
+    expect(find.byKey(const ValueKey('minus')), findsNothing);
     expect(taps, 0);
     expect(find.byKey(const ValueKey('pickup')), findsNothing);
   });
