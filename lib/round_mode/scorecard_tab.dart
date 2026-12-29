@@ -10,9 +10,11 @@ import '../rounds_section.dart' show playerNameOf;
 import '../scoring_helpers.dart';
 import 'group_scorecard_tab.dart' show HoleJump;
 import 'hole_strip.dart';
-import '../side_score_model.dart' show sideFormatOn;
+import '../side_score_model.dart' show CreditsDraft, creditsFromMap, driveLines, playersWithoutSide, sideFormatOn, sideHandicapOf, sideSetupOf, sideTitle;
+import 'blocks.dart' show WithNames;
 import 'rm_model.dart';
 import 'rm_theme.dart';
+import 'side_entry.dart';
 
 // The Scorecard tab: the scorecard in your cart. One hole at a time, a card per player in your group, big minus and plus,
 // and one Save hole. A save is the same small write to the round's score inbox the older Score tab makes (the server
@@ -97,11 +99,25 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
     _hole = widget.jump.hole;
   }
 
+  // A scramble / alternate shot round: each side's saved shots (sideCards) and the side board (handicaps, drive counts).
+  Map<String, Map<String, dynamic>> _sideCards = {};
+  Map<String, dynamic>? _board;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sideCardsSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _boardSub;
+
   @override
   void initState() {
     super.initState();
     _takeJump();
     widget.jump.addListener(_onJump);
+    if (sideFormatOn(widget.round)) {
+      _sideCardsSub = _round.collection('sideCards').snapshots().listen((snap) {
+        if (mounted) setState(() => _sideCards = {for (final d in snap.docs) d.id: d.data()});
+      }, onError: (_) {});
+      _boardSub = _round.collection('standings').doc('sideScore').snapshots().listen((snap) {
+        if (mounted) setState(() => _board = snap.data());
+      }, onError: (_) {});
+    }
     _hcpSub = _round.collection('standings').doc('strokePlay').snapshots().listen((snap) {
       final rows = snap.data()?['rows'];
       final map = <String, int>{};
@@ -119,6 +135,8 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
     widget.jump.removeListener(_onJump);
     _tabs?.removeListener(_onTab);
     _hcpSub?.cancel();
+    _sideCardsSub?.cancel();
+    _boardSub?.cancel();
     _savedTimer?.cancel();
     super.dispose();
   }
@@ -181,12 +199,23 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
   ];
 
   // One small write to the inbox, not awaited: with no signal it waits on the phone and goes when the connection returns.
-  void _save(String playerId, String groupId, int hole, int strokes, String kind) {
+  // A side's score (scramble, alternate shot) goes the same way, keyed by the side's id, with the shots used when it has them.
+  void _save(String playerId, String groupId, int hole, int strokes, String kind, {bool side = false, Map<String, Object?>? credits}) {
     final time = DateTime.now().millisecondsSinceEpoch;
     _round
         .collection('submissions')
         .doc(submissionDocId(playerId, hole, time))
-        .set({'playerId': playerId, 'hole': hole, 'strokes': strokes, 'kind': kind, 'groupId': groupId, 'enteredBy': widget.uid, 'clientTime': time})
+        .set({
+          'playerId': playerId,
+          'hole': hole,
+          'strokes': strokes,
+          'kind': kind,
+          'groupId': groupId,
+          'enteredBy': widget.uid,
+          'clientTime': time,
+          if (side) 'side': true,
+          if (side && credits != null) 'credits': credits,
+        })
         .catchError((Object e) {
           if (mounted) showErrorMessage(context, 'Could not save that score: $e');
         });
@@ -234,12 +263,6 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
     super.build(context);
     _takeJump();
     final rm = context.rm;
-    if (sideFormatOn(widget.round)) {
-      return _Notice(
-        title: 'Scramble and alternate shot',
-        text: 'Side scores are not in round mode yet. Use the Score tab.',
-      );
-    }
     final groups = widget.groups;
     final mine = groups.where((g) => (g.data()['playerIds'] as List).contains(widget.uid)).firstOrNull;
     final group = groups.where((g) => g.id == _groupId).firstOrNull ?? mine ?? (widget.isAdmin ? groups.firstOrNull : null);
@@ -247,6 +270,12 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
       return const _Notice(title: 'Not in a group', text: 'You are not in a group this round.');
     }
     final groupIds = List<String>.from(group.data()['playerIds'] as List);
+    // A one-ball round is scored by side: each side of the group has one card, keyed by the side's id.
+    final sideOn = sideFormatOn(widget.round);
+    final sides = sideOn
+        ? [for (final s in (group.data()['teamSides'] as List?) ?? const []) if (s is Map && s['id'] is String) Map<String, dynamic>.from(s)]
+        : const <Map<String, dynamic>>[];
+    final entryIds = sideOn ? [for (final s in sides) s['id'] as String] : groupIds;
     final holes = _holes;
     final locked = widget.round['status'] == 'finalized' && !widget.isAdmin;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -255,7 +284,7 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
         if (scoreSnap.hasError) return _Notice(title: 'Could not load scores', text: '${scoreSnap.error}');
         final official = latestScores(_rows(scoreSnap.data));
         if (_hole == null && scoreSnap.hasData) {
-          _hole = groupIds.isEmpty ? holes.first : holes.firstWhere((h) => groupIds.any((p) => official[p]?[h] == null), orElse: () => holes.last);
+          _hole = entryIds.isEmpty ? holes.first : holes.firstWhere((h) => entryIds.any((p) => official[p]?[h] == null), orElse: () => holes.last);
         }
         final hole = _hole ?? holes.first;
         final par = _parOf(hole);
@@ -267,14 +296,14 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
             // second part a Pickup tapped just before Save hole looks unscored, and Save writes the expected score over it.
             final latest = _withPending(official, subs);
             // Players with no saved score and nothing tapped are saved at their expected score when you press Save.
-            final suggested = [for (final p in groupIds) if (_draft['$p|$hole'] == null && latest[p]?[hole] == null && _expectedFor(p, hole) != null) p];
+            final suggested = [for (final p in sideOn ? const <String>[] : groupIds) if (_draft['$p|$hole'] == null && latest[p]?[hole] == null && _expectedFor(p, hole) != null) p];
             final changed = [
-              for (final p in groupIds)
+              for (final p in sideOn ? const <String>[] : groupIds)
                 if (suggested.contains(p) ||
                     (_draft['$p|$hole'] != null && !(latest[p]?[hole] != null && !latest[p]![hole]!.isPickup && latest[p]![hole]!.strokes == _draft['$p|$hole'])))
                   p,
             ];
-            final missing = [for (final p in groupIds) if (_draft['$p|$hole'] == null && latest[p]?[hole] == null && !suggested.contains(p)) p];
+            final missing = [for (final p in sideOn ? const <String>[] : groupIds) if (_draft['$p|$hole'] == null && latest[p]?[hole] == null && !suggested.contains(p)) p];
             return Column(
               children: [
                 // The hole and its nine stay put at the top; the players share whatever height is left, so a normal group
@@ -289,15 +318,15 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                         current: hole,
                         parOf: _parOf,
                         syncToken: _stripSync,
-                        done: {for (final h in holes) h: groupIds.isNotEmpty && groupIds.every((p) => latest[p]?[h] != null)},
+                        done: {for (final h in holes) h: entryIds.isNotEmpty && entryIds.every((p) => latest[p]?[h] != null)},
                         onPick: (h) => setState(() => _hole = h),
                       ),
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          _RoundButton(key: const ValueKey('hole-prev'), icon: Icons.chevron_left, fill: rm.surface, color: rm.text, onTap: holes.indexOf(hole) > 0 ? () => setState(() => _hole = holes[holes.indexOf(hole) - 1]) : null),
+                          RoundButton(key: const ValueKey('hole-prev'), icon: Icons.chevron_left, fill: rm.surface, color: rm.text, onTap: holes.indexOf(hole) > 0 ? () => setState(() => _hole = holes[holes.indexOf(hole) - 1]) : null),
                           Expanded(child: _HoleInfo(hole: hole, par: par, yards: _yardsFor(hole), strokeIndex: _strokeIndexOf(hole), noCourse: _pars == null)),
-                          _RoundButton(key: const ValueKey('hole-next'), icon: Icons.chevron_right, fill: rm.surface, color: rm.text, onTap: holes.indexOf(hole) < holes.length - 1 ? () => setState(() => _hole = holes[holes.indexOf(hole) + 1]) : null),
+                          RoundButton(key: const ValueKey('hole-next'), icon: Icons.chevron_right, fill: rm.surface, color: rm.text, onTap: holes.indexOf(hole) < holes.length - 1 ? () => setState(() => _hole = holes[holes.indexOf(hole) + 1]) : null),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -315,6 +344,12 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                       final n = groupIds.isEmpty ? 1 : groupIds.length;
                       final room = box.maxHeight - 8;
                       final cardHeight = ScoreCardSizes.heightFor(room, n);
+                      if (sideOn) {
+                        return ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                          children: [_sideCardsList(group.id, groupIds, group.data()['teamSides'], sides, hole, holes, latest, subs, locked)],
+                        );
+                      }
                       return ListView(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                         children: [
@@ -360,8 +395,10 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                 _SaveBar(
                   hole: hole,
                   enabled: !locked && changed.isNotEmpty,
-                  // Every player on this hole has a saved score and nothing is waiting to be saved: the job is done.
-                  done: changed.isEmpty && groupIds.isNotEmpty && groupIds.every((p) => latest[p]?[hole] != null),
+                  // A side saves from its own card, so a side round has no Save hole button.
+                  showSave: !sideOn,
+                  // Every player (or side) on this hole has a saved score and nothing is waiting to be saved: the job is done.
+                  done: changed.isEmpty && entryIds.isNotEmpty && entryIds.every((p) => latest[p]?[hole] != null),
                   hasNext: holes.indexOf(hole) < holes.length - 1,
                   handIn: widget.round['status'] == 'live' && groupIds.contains(widget.uid)
                       ? FinishCardButton(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: group.id, label: 'Hand card to organizer')
@@ -390,6 +427,72 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
               ],
             );
           },
+        );
+      },
+    );
+  }
+
+  // The cards of this group's sides for one hole.
+  Widget _sideCardsList(
+    String groupId,
+    List<String> groupIds,
+    Object? teamSides,
+    List<Map<String, dynamic>> sides,
+    int hole,
+    List<int> holes,
+    Map<String, Map<int, ScoreRow>> latest,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> subs,
+    bool locked,
+  ) {
+    final rm = context.rm;
+    final setup = sideSetupOf(widget.round)!;
+    final index = holes.indexOf(hole);
+    final held = {for (final e in _sideCards.entries) e.key: e.value['holes'] as Map<String, dynamic>?};
+    return WithNames(
+      ids: groupIds,
+      uid: widget.uid,
+      builder: (context, name, raw) {
+        final byId = {for (final id in groupIds) id: raw(id)};
+        final without = playersWithoutSide(groupIds, teamSides);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (sides.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text('No sides yet.', textAlign: TextAlign.center, style: TextStyle(color: rm.muted))),
+            for (final side in sides)
+              Builder(
+                builder: (context) {
+                  final sideId = side['id'] as String;
+                  final members = [for (final id in (side['playerIds'] as List)) '$id'];
+                  final saved = latest[sideId]?[hole];
+                  CreditsDraft creditsAt(int h) => creditsFromMap((held[sideId]?['$h'] as Map?)?['credits']);
+                  final hcp = sideHandicapOf(_board, sideId);
+                  final state = _stateOf(subs, sideId, hole, saved);
+                  return SideEntryCard(
+                    key: ValueKey('$sideId|$hole'),
+                    title: sideTitle([for (final id in members) raw(id)]),
+                    members: members,
+                    names: byId,
+                    par: _parOf(hole),
+                    yards: _yardsFor(hole),
+                    max: _maxOf(hole),
+                    noPickups: _maxMode == 'none',
+                    savedStrokes: saved?.strokes,
+                    savedPickup: saved?.isPickup ?? false,
+                    savedCredits: creditsAt(hole),
+                    lastCredits: index > 0 ? creditsAt(holes[index - 1]) : null,
+                    keepsCredits: setup.isScramble && setup.credits,
+                    handicapNote: hcp == null ? null : 'Handicap $hcp',
+                    driveNotes: setup.isScramble && setup.minDrives > 0 ? driveLines(_board, sideId, raw, setup.minDrives) : const [],
+                    stateText: state?.text,
+                    stateBad: state?.bad ?? false,
+                    locked: locked,
+                    onSave: (n, credits) => setState(() => _save(sideId, groupId, hole, n, 'played', side: true, credits: credits)),
+                    onPickup: (credits) => setState(() => _save(sideId, groupId, hole, _maxMode == 'netDoubleBogey' ? _parOf(hole) + 2 : _maxOf(hole), 'pickup', side: true, credits: credits)),
+                  );
+                },
+              ),
+            if (without.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2, bottom: 8), child: Text('Not on a side: ${without.map(raw).join(', ')}', style: TextStyle(color: rm.bogey, fontSize: 12))),
+          ],
         );
       },
     );
@@ -675,7 +778,7 @@ class PlayerScoreCard extends StatelessWidget {
                   if (locked)
                     SizedBox(width: s.button, height: s.button)
                   else
-                    _RoundButton(key: const ValueKey('minus'), icon: Icons.remove, fill: rm.raised, color: rm.text, size: s.button, onTap: v != null && v <= 1 ? null : onMinus),
+                    RoundButton(key: const ValueKey('minus'), icon: Icons.remove, fill: rm.raised, color: rm.text, size: s.button, onTap: v != null && v <= 1 ? null : onMinus),
                   SizedBox(
                     width: s.scoreWidth,
                     child: Center(child: ScoreMark(strokes: v, par: par, size: s.mark, color: v == null || suggested ? rm.muted : rm.text)),
@@ -683,7 +786,7 @@ class PlayerScoreCard extends StatelessWidget {
                   if (locked)
                     SizedBox(width: s.button, height: s.button)
                   else
-                    _RoundButton(key: const ValueKey('plus'), icon: Icons.add, fill: rm.score, color: rm.onAccent, size: s.button, onTap: v != null && v >= max ? null : onPlus),
+                    RoundButton(key: const ValueKey('plus'), icon: Icons.add, fill: rm.score, color: rm.onAccent, size: s.button, onTap: v != null && v >= max ? null : onPlus),
                 ],
               ),
               if (stateText != null)
@@ -792,8 +895,8 @@ class ScoreMark extends StatelessWidget {
   }
 }
 
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({super.key, required this.icon, required this.fill, required this.color, required this.onTap, this.size = 44});
+class RoundButton extends StatelessWidget {
+  const RoundButton({super.key, required this.icon, required this.fill, required this.color, required this.onTap, this.size = 44});
   final IconData icon;
   final Color fill;
   final Color color;
@@ -812,9 +915,11 @@ class _RoundButton extends StatelessWidget {
 }
 
 class _SaveBar extends StatelessWidget {
-  const _SaveBar({required this.hole, required this.enabled, required this.done, required this.hasNext, this.handIn, required this.onNext, required this.note, required this.noteGood, required this.onSave});
+  const _SaveBar({required this.hole, required this.enabled, this.showSave = true, required this.done, required this.hasNext, this.handIn, required this.onNext, required this.note, required this.noteGood, required this.onSave});
   final int hole;
   final bool enabled;
+  // False on a side round: each side card has its own Save.
+  final bool showSave;
   // Every score on this hole is saved and nothing is waiting: show the job as done.
   final bool done;
   final bool hasNext;
@@ -872,7 +977,7 @@ class _SaveBar extends StatelessWidget {
                 ),
               ),
             )
-          else
+          else if (showSave)
           SizedBox(
             width: double.infinity,
             height: 54,
