@@ -75,16 +75,16 @@ class CupDetailPage extends StatelessWidget {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
-  // "Jake sealed it" and under it the hole and match. Only when the deciding part was played out hole by hole.
+  // The player whose hole decided it, and under the name the hole and match. Only when a match played out hole by hole decided it.
   List<Widget> _seal(BuildContext context, CupView view, Map<String, dynamic> banner, List<Map<String, dynamic>> sealed, String Function(String) shown) {
     final rm = context.rm;
-    final kind = banner['kind'];
-    final verb = kind == 'dormant' ? 'got it dormy' : (view.state == CupState.tied ? 'levelled it' : 'sealed it');
-    final i = view.teams.indexWhere((t) => t.teamId == banner['leaderTeamId']);
-    final color = i < 0 ? rm.text : _readable(teamColorAt(_rowOf(view.teams[i]), i, rm));
     return [
       for (final s in sealed.where((s) => s['playerId'] is String))
-        Padding(
+        Builder(builder: (_) {
+          // The player's own team colour (a level cup has no leader to take it from).
+          final i = view.teams.indexWhere((t) => t.name == s['winnerTeamName']);
+          final color = i < 0 ? rm.text : _readable(teamColorAt(_rowOf(view.teams[i]), i, rm));
+          return Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -92,7 +92,7 @@ class CupDetailPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${shown(s['playerId'] as String)} $verb', style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w800)),
+                Text(shown(s['playerId'] as String), style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w800)),
                 Builder(builder: (_) {
                   final losers = ((s['loserIds'] as List?) ?? const []).whereType<String>().map(shown).join(' & ');
                   final parts = [
@@ -107,7 +107,8 @@ class CupDetailPage extends StatelessWidget {
               ],
             ),
           ),
-        ),
+          );
+        }),
     ];
   }
 }
