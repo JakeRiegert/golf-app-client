@@ -6,6 +6,7 @@ import '../match_panel.dart' show MatchBoard;
 import '../skins_panel.dart' show SkinsPanel;
 import '../team_panel.dart' show RoundTeamsBoard;
 import 'rm_theme.dart';
+import 'skins_card.dart' show SkinsGame;
 
 // The Games tab: every game this round plays, each in its own colour (skins amber, match play violet, team points
 // pink). The boards inside are the existing ones, themed dark, until each gets its own design.
@@ -30,10 +31,16 @@ class GamesTab extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
         if (skinsOn)
-          _GameCard(
-            color: rm.skins,
-            title: 'SKINS',
-            child: SkinsPanel(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, canEdit: false, spectator: !inRound && !isAdmin),
+          SkinsGame(
+            tournamentId: tournamentId,
+            roundId: roundId,
+            uid: uid,
+            showMoney: inRound || isAdmin,
+            before: _GameCard(
+              color: rm.skins,
+              title: 'SKINS',
+              child: SkinsPanel(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, canEdit: false, spectator: !inRound && !isAdmin),
+            ),
           ),
         if (matchOn)
           _GameCard(
