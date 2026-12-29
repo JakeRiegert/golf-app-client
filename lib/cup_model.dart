@@ -78,19 +78,19 @@ class CupView {
       case CupState.won:
         return '${leader.name} win the cup';
       case CupState.tied:
-        return 'The cup finished level';
+        return 'Cup tied';
       case CupState.dormant:
-        return "${leader.name} can't lose the cup now";
+        return '${leader.name} dormie';
       case CupState.open:
         break;
     }
     final top = teams.map((t) => t.points).reduce((a, b) => a > b ? a : b);
     final leaders = teams.where((t) => t.points == top).toList();
-    if (top == 0) return clinch == null ? null : 'First to ${pointsText(clinch!)} takes the cup';
-    if (leaders.length > 1) return 'Level at ${pointsText(top)}';
+    if (top == 0) return clinch == null ? null : 'First to ${pointsText(clinch!)}';
+    if (leaders.length > 1) return 'Level';
     final first = leaders.single;
     final need = clinch;
-    if (need != null) return '${first.name} need ${pointsText(need - first.points)} more to win the cup';
+    if (need != null) return '${first.name} need ${pointsText(need - first.points)} more';
     final second = teams.where((t) => t.teamId != first.teamId).map((t) => t.points).reduce((a, b) => a > b ? a : b);
     return '${first.name} lead by ${pointsText(first.points - second)}';
   }

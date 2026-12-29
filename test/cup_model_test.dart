@@ -58,20 +58,20 @@ void main() {
   });
 
   test('headline says what the leader needs, or how it ended', () {
-    expect(CupView.from(doc()).headline, 'Pine need 1 more to win the cup');
-    expect(CupView.from(doc(state: 'dormant', leader: 'a')).headline, "Pine can't lose the cup now");
+    expect(CupView.from(doc()).headline, 'Pine need 1 more');
+    expect(CupView.from(doc(state: 'dormant', leader: 'a')).headline, 'Pine dormie');
     expect(CupView.from(doc(state: 'won', leader: 'a')).headline, 'Pine win the cup');
-    expect(CupView.from(doc(state: 'tied')).headline, 'The cup finished level');
+    expect(CupView.from(doc(state: 'tied')).headline, 'Cup tied');
     final level = CupView.from(doc(teams: [
       {'teamId': 'a', 'name': 'Pine', 'points': 2},
       {'teamId': 'b', 'name': 'Straw', 'points': 2},
     ]));
-    expect(level.headline, 'Level at 2');
+    expect(level.headline, 'Level');
     final start = CupView.from(doc(teams: [
       {'teamId': 'a', 'name': 'Pine', 'points': 0},
       {'teamId': 'b', 'name': 'Straw', 'points': 0},
     ]));
-    expect(start.headline, 'First to 6\u00BD takes the cup');
+    expect(start.headline, 'First to 6\u00BD');
   });
 
   test('three teams: lead by, no clinch', () {

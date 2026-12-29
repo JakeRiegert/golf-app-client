@@ -50,7 +50,6 @@ class CupCard extends StatelessWidget {
     final headline = view.headline;
     final leaderIndex = teams.indexWhere((t) => t.teamId == view.leaderTeamId);
     final headlineColor = view.state == CupState.open || leaderIndex < 0 ? rm.text : _readable(teamColorAt(_rowOf(teams[leaderIndex]), leaderIndex, rm));
-    final poolLine = view.poolLine;
     return RmGameCard(
       color: rm.team,
       title: 'THE CUP',
@@ -71,10 +70,6 @@ class CupCard extends StatelessWidget {
           if (headline != null) ...[
             const SizedBox(height: 10),
             Text(headline, style: TextStyle(color: headlineColor, fontSize: 14, fontWeight: FontWeight.w700)),
-          ],
-          if (poolLine != null && view.state != CupState.won && teams.any((t) => t.points > 0)) ...[
-            const SizedBox(height: 2),
-            Text(poolLine, style: TextStyle(color: rm.muted, fontSize: 12)),
           ],
         ],
       ),
