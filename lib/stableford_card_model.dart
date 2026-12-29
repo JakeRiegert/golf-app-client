@@ -137,12 +137,43 @@ List<GuideLine> stablefordGuide(StablefordSetup s) => [
   GuideLine('Pickup (counts as double bogey or worse)', s.worse, PointsTone.dim),
 ];
 
-/// The small print under the guide.
+/// The small print under the guide: only the rule that changes a hole's points. The handicap math is the server's.
 List<String> stablefordGuideNotes(StablefordSetup s) => [
-  s.net ? 'Net scores: handicap strokes are taken off on the hardest holes.' : 'Gross scores, no strokes on holes.',
-  if (s.addHandicap) 'Handicap is added to the points for the total.',
   if (s.highMin != null) 'Handicap ${s.highMin} and up: a holed-out double bogey is worth ${s.highPoints}.',
 ];
+
+/// The Total tab can show gross (the points from the holes) or net (the server's total with the handicap in it) when the
+/// round adds the handicap. Otherwise there is only one number.
+bool stablefordHasNet(StablefordSetup s) => s.addHandicap;
+
+/// The entries in the order of the number shown: the server's order for net (or the only number), by points for gross.
+List<StablefordEntry> stablefordOrdered(List<StablefordEntry> entries, {required bool gross}) {
+  if (!gross) return entries;
+  final out = [...entries];
+  // Stable: the server's order breaks ties between equal points.
+  final index = {for (var i = 0; i < out.length; i++) out[i].playerId: i};
+  out.sort((a, b) {
+    final ar = a.thru > 0 && !a.incomplete, br = b.thru > 0 && !b.incomplete;
+    if (ar != br) return ar ? -1 : 1;
+    return b.points != a.points ? b.points - a.points : index[a.playerId]!.compareTo(index[b.playerId]!);
+  });
+  return out;
+}
+
+/// The number the Total tab shows for a player: the server's total when [net] (the points when it has none), else the points.
+String stablefordValue(StablefordEntry e, {required bool net}) => net ? (e.total == null ? '-' : '${e.total}') : '${e.points}';
+
+/// "1", "T2", "-" or "Inc" for each player when placed by points alone.
+Map<String, String> stablefordGrossPositions(List<StablefordEntry> entries) {
+  final ranked = [for (final e in entries) if (e.thru > 0 && !e.incomplete) e]..sort((a, b) => b.points - a.points);
+  final out = <String, String>{for (final e in entries) e.playerId: e.incomplete ? 'Inc' : '-'};
+  for (var i = 0; i < ranked.length; i++) {
+    final start = ranked.indexWhere((x) => x.points == ranked[i].points);
+    final tied = ranked.where((x) => x.points == ranked[i].points).length > 1;
+    out[ranked[i].playerId] = '${tied ? 'T' : ''}${start + 1}';
+  }
+  return out;
+}
 
 /// The yardage per hole for the round's default tee (or the first tee), by hole number; empty when none is entered.
 List<int?> roundYards(Map<String, dynamic> round) {

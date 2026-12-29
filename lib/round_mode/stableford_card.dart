@@ -31,7 +31,7 @@ class StablefordGame extends StatelessWidget {
     final rm = context.rm;
     final setup = stablefordSetupOf(round);
     if (setup == null) return const SizedBox.shrink();
-    final title = 'STABLEFORD \u00B7 ${setup.net ? 'NET' : 'GROSS'}';
+    final title = 'STABLEFORD';
     final stream = FirebaseFirestore.instance.collection('tournaments').doc(tournamentId).collection('rounds').doc(roundId).collection('standings').doc('stableford').snapshots();
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: stream,
@@ -47,7 +47,7 @@ class StablefordGame extends StatelessWidget {
           onTap: summary.isEmpty ? null : open,
           child: summary.isEmpty
               ? Text(snap.connectionState == ConnectionState.waiting ? '' : 'No points yet.', style: TextStyle(color: rm.muted, fontSize: 12))
-              : _Body(summary: summary, uid: uid, addsHandicap: setup.addHandicap),
+              : _Body(summary: summary, uid: uid),
         );
       },
     );
@@ -55,11 +55,10 @@ class StablefordGame extends StatelessWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.summary, required this.uid, required this.addsHandicap});
+  const _Body({required this.summary, required this.uid});
 
   final StablefordSummary summary;
   final String uid;
-  final bool addsHandicap;
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +86,6 @@ class _Body extends StatelessWidget {
                 Expanded(child: Text(caption, textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: rm.muted, fontSize: 13))),
               ],
             ),
-            if (addsHandicap) Text('${focus.points} points + ${focus.handicap} handicap', style: TextStyle(color: rm.muted, fontSize: 12)),
             const SizedBox(height: 8),
             for (final b in summary.bars) BarRow(label: shortName(name(b.playerId)), value: '${b.value}', fraction: b.fraction, color: b.isMe ? rm.score : rm.stableford),
             const SizedBox(height: 6),
@@ -118,6 +116,8 @@ enum _View { front, back, total }
 class _StablefordDetailPageState extends State<StablefordDetailPage> {
   _View _view = _View.total;
   String? _picked;
+  // Net (the server's total, handicap in) or gross (the points from the holes). Net is first when the round has one.
+  bool _net = true;
 
   late final DocumentReference<Map<String, dynamic>> _ref = FirebaseFirestore.instance.collection('tournaments').doc(widget.tournamentId).collection('rounds').doc(widget.roundId);
 
@@ -137,7 +137,7 @@ class _StablefordDetailPageState extends State<StablefordDetailPage> {
   Widget build(BuildContext context) {
     final rm = context.rm;
     final setup = stablefordSetupOf(widget.round)!;
-    final title = 'STABLEFORD \u00B7 ${setup.net ? 'NET' : 'GROSS'}';
+    final title = 'STABLEFORD';
     return Scaffold(
       appBar: AppBar(
         backgroundColor: rm.bg,
@@ -203,8 +203,12 @@ class _StablefordDetailPageState extends State<StablefordDetailPage> {
             onSelect: (i) => setState(() => _view = views[i]),
           ),
           const SizedBox(height: 12),
+          if (view == _View.total && stablefordHasNet(setup)) ...[
+            RmSegments(labels: const ['Net', 'Gross'], selected: _net ? 0 : 1, onSelect: (i) => setState(() => _net = i == 0)),
+            const SizedBox(height: 12),
+          ],
           if (view == _View.total)
-            _TotalTable(entries: entries, sheets: sheets, setup: setup, name: name, uid: widget.uid, picked: picked, onPick: (id) => setState(() => _picked = id))
+            _TotalTable(entries: entries, sheets: sheets, setup: setup, net: _net, name: name, uid: widget.uid, picked: picked, onPick: (id) => setState(() => _picked = id))
           else if (!canSeeHoles)
             _Panel(child: Text('No hole by hole points here.', style: TextStyle(color: rm.muted)))
           else
@@ -225,7 +229,7 @@ class _StablefordDetailPageState extends State<StablefordDetailPage> {
           if (canSeeHoles) ...[
             const SizedBox(height: 18),
             _SectionLabel('TAP A PLAYER \u00B7 ${name(picked).toUpperCase()}'),
-            _PlayerHoles(sheet: sheets.firstWhere((s) => s.playerId == picked, orElse: () => sheets.first), setup: setup, name: name, mine: picked == widget.uid),
+            _PlayerHoles(sheet: sheets.firstWhere((s) => s.playerId == picked, orElse: () => sheets.first), setup: setup, net: _net, name: name, mine: picked == widget.uid),
           ],
         ],
       ),
@@ -262,11 +266,12 @@ class _Panel extends StatelessWidget {
 
 // The Total tab: where everyone stands, with the handicap line when the round adds it.
 class _TotalTable extends StatelessWidget {
-  const _TotalTable({required this.entries, required this.sheets, required this.setup, required this.name, required this.uid, required this.picked, required this.onPick});
+  const _TotalTable({required this.entries, required this.sheets, required this.setup, required this.net, required this.name, required this.uid, required this.picked, required this.onPick});
 
   final List<StablefordEntry> entries;
   final List<StablefordSheet> sheets;
   final StablefordSetup setup;
+  final bool net;
   final String Function(String id) name;
   final String uid;
   final String picked;
@@ -276,10 +281,15 @@ class _TotalTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final rm = context.rm;
     final sheetOf = {for (final s in sheets) s.playerId: s};
+    // Net (or a round with only one number): the server's total and places. Gross: the points, placed by points.
+    final showNet = !stablefordHasNet(setup) || net;
+    final shown = stablefordOrdered(entries, gross: !showNet);
+    final grossPos = showNet ? null : stablefordGrossPositions(entries);
     return _Panel(
       child: LayoutBuilder(
         builder: (context, box) {
-          final wide = box.maxWidth >= 330 && sheets.isNotEmpty;
+          // OUT and IN add up to the gross points, so they only show there.
+          final wide = box.maxWidth >= 330 && sheets.isNotEmpty && !(stablefordHasNet(setup) && showNet);
           Widget cell(String t, {double w = 42, Color? color, FontWeight? weight, double size = 14, TextAlign align = TextAlign.center}) =>
               SizedBox(width: w, child: Text(t, textAlign: align, maxLines: 1, style: TextStyle(color: color ?? rm.text, fontSize: size, fontWeight: weight)));
           Widget head() => Padding(
@@ -289,9 +299,7 @@ class _TotalTable extends StatelessWidget {
                 cell('', w: 30),
                 Expanded(child: Text('PLAYER', style: TextStyle(color: rm.muted, fontSize: 11))),
                 if (wide) ...[cell('OUT', color: rm.muted, size: 11), cell('IN', color: rm.muted, size: 11)],
-                cell('PTS', color: rm.muted, size: 11),
-                if (setup.addHandicap) cell('+ HCP', color: rm.muted, size: 11, w: 46),
-                cell('TOTAL', color: rm.muted, size: 11, w: 50, align: TextAlign.right),
+                cell(stablefordHasNet(setup) ? (showNet ? 'NET' : 'GROSS') : 'TOTAL', color: rm.muted, size: 11, w: 56, align: TextAlign.right),
               ],
             ),
           );
@@ -299,7 +307,7 @@ class _TotalTable extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               head(),
-              for (final e in entries)
+              for (final e in shown)
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onPick(e.playerId),
@@ -311,15 +319,16 @@ class _TotalTable extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        cell(stablefordPos(e), w: 30, color: rm.muted, size: 13),
+                        cell(grossPos?[e.playerId] ?? stablefordPos(e), w: 30, color: rm.muted, size: 13),
                         Expanded(child: Text(name(e.playerId), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: e.playerId == uid ? rm.score : rm.text, fontWeight: e.playerId == uid ? FontWeight.w800 : FontWeight.w500))),
                         if (wide) ...[
                           cell(sheetOf[e.playerId] == null ? '' : '${sheetOf[e.playerId]!.out}', color: rm.muted),
                           cell(sheetOf[e.playerId] == null || sheetOf[e.playerId]!.holes.length <= 9 ? '' : '${sheetOf[e.playerId]!.inn}', color: rm.muted),
                         ],
-                        cell('${e.points}'),
-                        if (setup.addHandicap) cell(e.needsHandicap ? 'no hcp' : '+${e.handicap}', color: rm.muted, w: 46, size: e.needsHandicap ? 11 : 14),
-                        cell(e.total == null ? '-' : '${e.total}', w: 50, align: TextAlign.right, weight: FontWeight.w800, size: 17, color: e.playerId == uid ? rm.score : rm.text),
+                        if (showNet && e.needsHandicap)
+                          cell('no hcp', color: rm.muted, w: 56, size: 11, align: TextAlign.right)
+                        else
+                          cell(stablefordValue(e, net: showNet), w: 56, align: TextAlign.right, weight: FontWeight.w800, size: 17, color: e.playerId == uid ? rm.score : rm.text),
                       ],
                     ),
                   ),
@@ -452,7 +461,7 @@ class _Guide extends StatelessWidget {
                 ],
               ),
             ),
-          Divider(height: 18, color: rm.line),
+          if (stablefordGuideNotes(setup).isNotEmpty) Divider(height: 18, color: rm.line),
           for (final n in stablefordGuideNotes(setup)) Padding(padding: const EdgeInsets.only(bottom: 2), child: Text(n, style: TextStyle(color: rm.muted, fontSize: 12))),
         ],
       ),
@@ -462,10 +471,11 @@ class _Guide extends StatelessWidget {
 
 // One player's holes as tiles: the score, the points and the word for it.
 class _PlayerHoles extends StatelessWidget {
-  const _PlayerHoles({required this.sheet, required this.setup, required this.name, required this.mine});
+  const _PlayerHoles({required this.sheet, required this.setup, required this.net, required this.name, required this.mine});
 
   final StablefordSheet sheet;
   final StablefordSetup setup;
+  final bool net;
   final String Function(String id) name;
   final bool mine;
 
@@ -473,7 +483,7 @@ class _PlayerHoles extends StatelessWidget {
   Widget build(BuildContext context) {
     final rm = context.rm;
     final e = sheet.entry;
-    final headline = setup.addHandicap && e.total != null ? '${name(e.playerId)} \u00B7 ${e.points} + ${e.handicap} = ${e.total}' : '${name(e.playerId)} \u00B7 ${e.points} pts';
+    final headline = '${name(e.playerId)} \u00B7 ${stablefordValue(e, net: !stablefordHasNet(setup) || net)} pts';
     return _Panel(
       border: mine ? rm.score : null,
       child: Column(

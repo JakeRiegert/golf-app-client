@@ -27,7 +27,7 @@ void main() {
     final g = stablefordGuide(club);
     expect(g.map((x) => x.points), [11, 8, 5, 3, 2, 0, 0]);
     expect(g.first.label, contains('Double eagle'));
-    expect(stablefordGuideNotes(club).join(' '), allOf(contains('Gross'), contains('Handicap is added'), contains('19')));
+    expect(stablefordGuideNotes(club).join(' '), allOf(contains('19'), isNot(contains('added'))));
   });
 
   test('points follow the table, pickups score the worst, and the high rule makes a holed-out double bogey worth 1', () {
@@ -142,5 +142,27 @@ void main() {
     expect(pointsTone(club, 3), PointsTone.par);
     expect(pointsTone(club, 2), PointsTone.normal);
     expect(pointsTone(club, 0), PointsTone.dim);
+  });
+
+  group('the Total tab\'s gross and net views', () {
+    StablefordEntry e(String id, int points, int handicap, {int thru = 18, int? rank, bool tied = false}) => StablefordEntry(
+      playerId: id, thru: thru, points: points, handicap: handicap, total: thru == 0 ? null : points + handicap, rank: rank, tied: tied, incomplete: false, needsHandicap: false, withdrawn: false);
+
+    test('only a round that adds the handicap has a net view', () {
+      expect(stablefordHasNet(club), isTrue);
+    });
+
+    test('net keeps the server order, gross puts the most points first and places by points', () {
+      final entries = [e('a', 30, 20, rank: 1), e('b', 35, 10, rank: 2), e('c', 35, 8, rank: 3), e('d', 0, 5, thru: 0)];
+      expect(stablefordOrdered(entries, gross: false).map((x) => x.playerId), ['a', 'b', 'c', 'd']);
+      expect(stablefordOrdered(entries, gross: true).map((x) => x.playerId), ['b', 'c', 'a', 'd']);
+      expect(stablefordGrossPositions(entries), {'a': '3', 'b': 'T1', 'c': 'T1', 'd': '-'});
+    });
+
+    test('the number shown is the server total for net and the points for gross', () {
+      final x = e('a', 17, 21);
+      expect(stablefordValue(x, net: true), '38');
+      expect(stablefordValue(x, net: false), '17');
+    });
   });
 }
