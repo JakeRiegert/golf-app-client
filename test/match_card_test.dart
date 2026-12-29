@@ -41,12 +41,12 @@ void main() {
       expect(s.sideOf('kim'), 1);
     });
 
-    test('all square and dormie', () {
+    test('all square and dormy', () {
       final a = MatchSummary.from(match([seg('total', 'inProgress', thru: 5)]), setup());
       expect(a.middle, 'A/S');
       final d = MatchSummary.from(match([seg('total', 'inProgress', thru: 16, lead: 2, leader: 1, dormie: true)]), setup());
       expect(d.middle, '2 UP');
-      expect(d.sub, 'thru 16 \u00B7 dormie');
+      expect(d.sub, 'thru 16 \u00B7 dormy');
     });
 
     test('three-part match names the part being played and shows settled points', () {
@@ -84,7 +84,7 @@ void main() {
       expect(split.leader, isNull);
       final leader = of('leader', [1, 0]);
       expect(leader.middle, '1 UP');
-      expect(leader.sub, 'after 8 \u00B7 point to the leader');
+      expect(leader.sub, 'after 8');
       expect(leader.leader, 0);
       expect(of('drop', [0, 0]).middle, 'Dropped');
     });

@@ -1,7 +1,7 @@
 import 'match_model.dart';
 
 // One match as a three-score row and a strip of holes: points on each side, the status in the middle (2 UP thru 9, A/S,
-// 3&2, Dormie), and who won each hole. No Firebase and no widgets (unit-tested); the server's match document decides.
+// 3&2, Dormy), and who won each hole. No Firebase and no widgets (unit-tested); the server's match document decides.
 
 class HoleDot {
   const HoleDot({required this.hole, required this.complete, required this.winner, required this.conceded});
@@ -89,7 +89,7 @@ class MatchSummary {
       switch (active['state']) {
         case 'inProgress':
           middle = leader == null ? 'A/S' : '$lead UP';
-          sub = withPart('thru $thru${active['dormie'] == true ? ' · dormie' : ''}');
+          sub = withPart('thru $thru${active['dormie'] == true ? ' \u00B7 dormy' : ''}');
         case 'won':
           middle = '${active['margin'] ?? 'Won'}';
           sub = withPart('');
@@ -105,7 +105,7 @@ class MatchSummary {
               sub = withPart('after $thru');
             case 'leader':
               middle = leader == null ? 'Split' : '$lead UP';
-              sub = withPart('after $thru \u00B7 point to the leader');
+              sub = withPart('after $thru');
             case 'drop':
               middle = 'Dropped';
               leader = null;

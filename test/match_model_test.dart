@@ -49,7 +49,7 @@ void main() {
       expect(line({'state': 'notStarted'}), 'Not started');
       expect(line({'state': 'inProgress', 'thru': 3, 'leader': null, 'lead': 0}), 'All square thru 3');
       expect(line({'state': 'inProgress', 'thru': 7, 'leader': 1, 'lead': 2}), 'Sam 2 UP thru 7');
-      expect(line({'state': 'inProgress', 'thru': 15, 'leader': 0, 'lead': 3, 'dormie': true}), 'Alex 3 UP thru 15 (dormie)');
+      expect(line({'state': 'inProgress', 'thru': 15, 'leader': 0, 'lead': 3, 'dormie': true}), 'Alex 3 UP thru 15 (dormy)');
       expect(line({'state': 'won', 'leader': 0, 'margin': '3&2'}), 'Alex won 3&2');
       expect(line({'state': 'halved'}), 'Halved');
     });

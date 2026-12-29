@@ -44,7 +44,7 @@ class MatchGame extends StatelessWidget {
         return RmGameCard(
           color: rm.match,
           title: title,
-          status: summaries.isEmpty ? null : (summaries.any((s) => s.live) ? 'LIVE' : 'DONE'),
+          status: summaries.isEmpty ? null : (summaries.any((s) => s.live) ? 'LIVE' : 'FINAL'),
           onTap: open,
           child: summaries.isEmpty
               ? Text(snap.connectionState == ConnectionState.waiting ? '' : 'No matches yet.', style: TextStyle(color: rm.muted, fontSize: 12))

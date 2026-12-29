@@ -122,7 +122,7 @@ String segmentLine(Map<String, dynamic> segment, String a, String b) {
       return 'Not started';
     case 'inProgress':
       line = leaderName == null ? 'All square thru $thru' : '$leaderName $lead UP thru $thru';
-      if (segment['dormie'] == true) line += ' (dormie)';
+      if (segment['dormie'] == true) line += ' (dormy)';
       return line;
     case 'won':
       return '$leaderName won $margin';
