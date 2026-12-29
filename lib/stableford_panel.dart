@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'stretch_table.dart';
 import 'package:flutter/material.dart';
 
 import 'best_ball_model.dart' show formatsWith;
@@ -24,11 +25,8 @@ class _Table extends StatelessWidget {
       builder: (context, names) {
         final list = names.data;
         if (list == null) return const LinearProgressIndicator();
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            columnSpacing: 14,
-            horizontalMargin: 8,
+        return StretchTable(
+ child: DataTable(            horizontalMargin: 8,
             headingRowHeight: 36,
             dataRowMinHeight: 34,
             dataRowMaxHeight: 38,

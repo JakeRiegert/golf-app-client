@@ -3,7 +3,7 @@
 // nothing about who won: it only lays the server's answer out hole by hole.
 
 class SkinHole {
-  const SkinHole({required this.hole, required this.status, required this.winnerId, required this.skins, required this.carries, required this.grossBreak, required this.score, required this.leaders});
+  const SkinHole({required this.hole, required this.status, required this.winnerId, required this.skins, required this.carries, required this.grossBreak, required this.score, required this.leaders, this.waitingOn = 0, this.waitingForEarlier = false, this.cutShort = false});
 
   final int hole;
   // 'won', 'tied', 'none' or 'waiting', as the server writes it.
@@ -15,6 +15,10 @@ class SkinHole {
   final bool grossBreak;
   final int? score;
   final List<String> leaders;
+  // On an open hole: how many players still have to score it, and whether it waits on an earlier hole's carry.
+  final int waitingOn;
+  final bool waitingForEarlier;
+  final bool cutShort;
 
   bool get won => status == 'won' && winnerId != null;
   bool get waiting => status != 'won' && status != 'tied' && status != 'none';
@@ -28,6 +32,9 @@ class SkinHole {
         grossBreak: m['grossBreak'] == true,
         score: (m['score'] as num?)?.toInt(),
         leaders: [for (final id in (m['leaders'] as List?) ?? const []) '$id'],
+        waitingOn: ((m['waitingOn'] as num?) ?? 0).toInt(),
+        waitingForEarlier: m['waitingForEarlier'] == true,
+        cutShort: m['cutShort'] == true,
       );
 }
 
@@ -42,6 +49,7 @@ class SkinsTracker {
     required this.totalSkins,
     required this.isFinal,
     required this.net,
+    this.scoring = 'net',
   });
 
   final List<SkinHole> holes;
@@ -57,6 +65,11 @@ class SkinsTracker {
   final bool isFinal;
   // The server's own net per player in cents (empty when money is not known).
   final Map<String, int> net;
+  // 'net' or 'gross', as the round plays skins.
+  final String scoring;
+  bool get isNet => scoring != 'gross';
+  // True while any hole is still waiting on scores, so the amounts can still move.
+  bool get hasOpenHoles => holes.any((h) => h.waiting);
 
   // Players with the best result first: money when known, skins otherwise, then by id so the order is stable.
   List<String> get order {
@@ -119,6 +132,7 @@ class SkinsTracker {
       totalSkins: total,
       isFinal: field['status'] == 'final',
       net: net,
+      scoring: '${field['scoring'] ?? 'net'}',
     );
   }
 }

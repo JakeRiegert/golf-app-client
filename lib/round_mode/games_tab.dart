@@ -34,6 +34,7 @@ class GamesTab extends StatelessWidget {
           SkinsGame(
             tournamentId: tournamentId,
             roundId: roundId,
+            round: round,
             uid: uid,
             showMoney: inRound || isAdmin,
             before: _GameCard(

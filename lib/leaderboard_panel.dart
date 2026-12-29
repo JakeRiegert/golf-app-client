@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'stretch_table.dart';
 import 'package:flutter/material.dart';
 
 import 'leaderboard_model.dart';
@@ -79,10 +80,8 @@ class _LeaderboardPanelState extends State<LeaderboardPanel> {
                 builder: (context, names) {
                   final list = names.data;
                   if (list == null) return const LinearProgressIndicator();
-                  return SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: DataTable(
-                      columnSpacing: 14,
+                  return StretchTable(
+ child: DataTable(
                       horizontalMargin: 8,
                       headingRowHeight: 36,
                       dataRowMinHeight: 34,

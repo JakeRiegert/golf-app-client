@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'stretch_table.dart';
 import 'package:flutter/material.dart';
 
 import 'leaderboard_model.dart' show toParText;
@@ -154,11 +155,9 @@ class _FieldLayer extends StatelessWidget {
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 4),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
+        StretchTable(
+ child: DataTable(
             showCheckboxColumn: false,
-            columnSpacing: 14,
             horizontalMargin: 8,
             headingRowHeight: 36,
             dataRowMinHeight: 34,
@@ -375,10 +374,8 @@ class _GroupLayer extends StatelessWidget {
               Text('Your group', style: theme.textTheme.headlineSmall),
               Text('The people you played with, best gross score first.', style: theme.textTheme.bodySmall),
               const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  columnSpacing: 14,
+              StretchTable(
+ child: DataTable(
                   horizontalMargin: 8,
                   headingRowHeight: 36,
                   dataRowMinHeight: 34,
@@ -494,10 +491,8 @@ class _PersonalLayer extends StatelessWidget {
             Text('Hole by hole', style: theme.textTheme.titleMedium),
             Text('Against the average of everyone else on the hole.', style: theme.textTheme.bodySmall),
             const SizedBox(height: 4),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columnSpacing: 14,
+            StretchTable(
+ child: DataTable(
                 horizontalMargin: 8,
                 headingRowHeight: 36,
                 dataRowMinHeight: 34,

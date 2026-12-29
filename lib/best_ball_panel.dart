@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'stretch_table.dart';
 import 'package:flutter/material.dart';
 
 import 'best_ball_model.dart';
@@ -67,10 +68,8 @@ class _RoundBestBallPanelState extends State<RoundBestBallPanel> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: DataTable(
-                            columnSpacing: 14,
+                        StretchTable(
+ child: DataTable(
                             horizontalMargin: 8,
                             headingRowHeight: 36,
                             dataRowMinHeight: 34,

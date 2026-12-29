@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'stretch_table.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -727,11 +728,8 @@ class _Scoreboard extends StatelessWidget {
             if (names == null)
               const LinearProgressIndicator()
             else
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  columnSpacing: 12,
-                  horizontalMargin: 8,
+              StretchTable(
+ child: DataTable(                  horizontalMargin: 8,
                   headingRowHeight: 36,
                   dataRowMinHeight: 32,
                   dataRowMaxHeight: 36,
