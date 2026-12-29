@@ -5,6 +5,7 @@ import '../cup_model.dart';
 import '../match_model.dart' show pointsText;
 import '../team_model.dart';
 import 'blocks.dart';
+import 'cup_detail.dart';
 import 'rm_theme.dart';
 import 'team_card.dart' show teamColorAt;
 
@@ -16,11 +17,11 @@ Color _readable(Color c) => Color.lerp(c, Colors.white, 0.4)!;
 TeamRow _rowOf(CupTeam t) => TeamRow(teamId: t.teamId, name: t.name, color: t.color, points: t.points, projected: t.projected, remaining: t.remaining);
 
 class CupGame extends StatelessWidget {
-  const CupGame({super.key, required this.tournamentId, required this.spectator, this.onOpen});
+  const CupGame({super.key, required this.tournamentId, required this.uid, required this.isAdmin, required this.spectator});
   final String tournamentId;
+  final String uid;
+  final bool isAdmin;
   final bool spectator;
-  // Opens the cup detail; null while there is none.
-  final void Function(CupView view)? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +31,8 @@ class CupGame extends StatelessWidget {
       builder: (context, snap) {
         final view = CupView.from(snap.data?.data());
         if (!view.enabled || view.teams.length < 2 || view.days.isEmpty) return const SizedBox.shrink();
-        return CupCard(view: view, tournamentId: tournamentId, spectator: spectator, onTap: onOpen == null ? null : () => onOpen!(view));
+        final detail = Theme(data: roundModeTheme(), child: CupDetailPage(tournamentId: tournamentId, uid: uid, isAdmin: isAdmin, spectator: spectator));
+        return CupCard(view: view, tournamentId: tournamentId, spectator: spectator, onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => detail)));
       },
     );
   }
@@ -46,10 +48,6 @@ class CupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rm = context.rm;
-    final teams = view.teams;
-    final headline = view.headline;
-    final leaderIndex = teams.indexWhere((t) => t.teamId == view.frontTeamId);
-    final headlineColor = leaderIndex < 0 ? rm.text : _readable(teamColorAt(_rowOf(teams[leaderIndex]), leaderIndex, rm));
     return RmGameCard(
       color: rm.team,
       title: 'THE CUP',
@@ -58,7 +56,7 @@ class CupCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (view.twoTeams) _TwoTeamCup(view: view) else _ManyTeamCup(view: view),
+          CupScoreboard(view: view),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -67,13 +65,36 @@ class CupCard extends StatelessWidget {
               if (!spectator) _PotChip(tournamentId: tournamentId),
             ],
           ),
-          if (headline != null) ...[
-            const SizedBox(height: 10),
-            Text(headline, style: TextStyle(color: headlineColor, fontSize: 14, fontWeight: FontWeight.w700)),
-          ],
+          const SizedBox(height: 10),
+          CupHeadline(view: view),
         ],
       ),
     );
+  }
+}
+
+/// The two totals over the bar (or a bar each for three teams or more).
+class CupScoreboard extends StatelessWidget {
+  const CupScoreboard({super.key, required this.view});
+  final CupView view;
+
+  @override
+  Widget build(BuildContext context) => view.twoTeams ? _TwoTeamCup(view: view) : _ManyTeamCup(view: view);
+}
+
+/// Pine leads, Dormy, Pine wins, All square: in the colour of the team in front.
+class CupHeadline extends StatelessWidget {
+  const CupHeadline({super.key, required this.view});
+  final CupView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    final text = view.headline;
+    if (text == null) return const SizedBox.shrink();
+    final i = view.teams.indexWhere((t) => t.teamId == view.frontTeamId);
+    final color = i < 0 ? rm.text : _readable(teamColorAt(_rowOf(view.teams[i]), i, rm));
+    return Text(text, style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w700));
   }
 }
 

@@ -37,7 +37,7 @@ class GamesTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
-        CupGame(tournamentId: tournamentId, spectator: !inRound && !isAdmin),
+        CupGame(tournamentId: tournamentId, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
         if (skinsOn)
           SkinsGame(
             tournamentId: tournamentId,
