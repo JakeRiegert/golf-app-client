@@ -60,7 +60,7 @@ class SideScoreGame extends StatelessWidget {
   }
 }
 
-class SideScoreListPage extends StatefulWidget {
+class SideScoreListPage extends StatelessWidget {
   const SideScoreListPage({super.key, required this.tournamentId, required this.roundId, required this.round, required this.uid});
 
   final String tournamentId;
@@ -69,10 +69,37 @@ class SideScoreListPage extends StatefulWidget {
   final String uid;
 
   @override
-  State<SideScoreListPage> createState() => _SideScoreListPageState();
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    final setup = sideSetupOf(round)!;
+    return Scaffold(
+      backgroundColor: rm.bg,
+      appBar: AppBar(
+        backgroundColor: rm.bg,
+        surfaceTintColor: Colors.transparent,
+        title: Text(sideFormatName(setup).toUpperCase(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+        centerTitle: true,
+      ),
+      body: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), child: SideBoard(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid)),
+    );
+  }
 }
 
-class _SideScoreListPageState extends State<SideScoreListPage> {
+/// The whole side board (net or gross, the sides ranked across the field, drives, awards, best holes). It is the body of the
+/// Games-tab detail page and of the Leaderboard tab on a scramble or alternate shot round.
+class SideBoard extends StatefulWidget {
+  const SideBoard({super.key, required this.tournamentId, required this.roundId, required this.round, required this.uid});
+
+  final String tournamentId;
+  final String roundId;
+  final Map<String, dynamic> round;
+  final String uid;
+
+  @override
+  State<SideBoard> createState() => _SideBoardState();
+}
+
+class _SideBoardState extends State<SideBoard> {
   bool? _net;
   String _filter = 'all';
 
@@ -84,15 +111,7 @@ class _SideScoreListPageState extends State<SideScoreListPage> {
   Widget build(BuildContext context) {
     final rm = context.rm;
     final setup = sideSetupOf(widget.round)!;
-    return Scaffold(
-      backgroundColor: rm.bg,
-      appBar: AppBar(
-        backgroundColor: rm.bg,
-        surfaceTintColor: Colors.transparent,
-        title: Text(sideFormatName(setup).toUpperCase(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
-        centerTitle: true,
-      ),
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _standings,
         builder: (context, snap) {
           final standings = snap.data?.data();
@@ -124,8 +143,8 @@ class _SideScoreListPageState extends State<SideScoreListPage> {
                   final even = evenStevenLine(awards, sideName);
                   final drives = mine == null || setup.minDrives <= 0 ? const <DriveLine>[] : driveLines(standings, mine.sideId, name, setup.minDrives);
                   final stories = [for (final s in ((awards?['stories'] as List?) ?? const []).take(6)) if (s is Map) s];
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       RmSegments(
                         labels: const ['Net', 'Gross'],
@@ -167,7 +186,6 @@ class _SideScoreListPageState extends State<SideScoreListPage> {
             },
           );
         },
-      ),
     );
   }
 }

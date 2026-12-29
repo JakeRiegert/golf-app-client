@@ -5,13 +5,13 @@ import '../best_ball_panel.dart' show RoundBestBallPanel;
 import '../leaderboard_model.dart';
 import '../rounds_section.dart' show playerNameOf;
 import '../side_score_model.dart' show sideFormatOn;
-import '../side_score_panel.dart' show RoundSidePanel;
 import '../stableford_panel.dart' show RoundStablefordPanel;
 import 'player_card_sheet.dart';
 import 'rm_theme.dart';
+import 'side_card.dart' show SideBoard;
 
 // The Leaderboard tab: the whole field. Stroke play is drawn here, from the same standings document the server keeps
-// (gross or net, ranked, with how far each player is). The scramble, Stableford and best ball boards are still the older
+// (gross or net, ranked, with how far each player is). On a scramble or alternate shot round the side board takes its place. The Stableford and best ball boards are still the older
 // panels, placed under it in the dark theme until they get their own design.
 
 class LeaderboardTab extends StatefulWidget {
@@ -100,7 +100,7 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
               );
             },
           ),
-        RoundSidePanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
+        if (sideRound) SideBoard(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, uid: widget.uid),
         RoundStablefordPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
         RoundBestBallPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
       ],
