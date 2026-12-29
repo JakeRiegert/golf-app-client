@@ -31,6 +31,21 @@ Map<String, dynamic> money() {
 }
 
 void main() {
+  group('settled through', () {
+    SkinsTracker live(List<Map<String, dynamic>> holes) => SkinsTracker.from({'status': 'live', 'scoring': 'net', 'totalSkins': 0, 'holes': holes}, null);
+    Map<String, dynamic> won(int h) => {'hole': h, 'status': 'won', 'winnerId': 'jake', 'skins': 1, 'score': 3, 'leaders': ['jake'], 'carries': false};
+    Map<String, dynamic> open(int h) => {'hole': h, 'status': 'open', 'waitingOn': 2, 'leaders': [], 'carries': false};
+
+    test('counts the holes up to the first one still waiting on scores', () {
+      expect(live([won(1), won(2), won(3), open(4), won(5)]).settledThru, 3);
+    });
+
+    test('is null when the first hole is still waiting, and the last hole when none are', () {
+      expect(live([open(1), open(2)]).settledThru, isNull);
+      expect(live([won(1), won(2)]).settledThru, 2);
+    });
+  });
+
   group('tracker numbers', () {
     final t = SkinsTracker.from(field(), money());
 

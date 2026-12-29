@@ -71,6 +71,17 @@ class SkinsTracker {
   // True while any hole is still waiting on scores, so the amounts can still move.
   bool get hasOpenHoles => holes.any((h) => h.waiting);
 
+  /// The last hole up to which every hole is settled (won, tied or no skin), in the order the holes are played, or null when
+  /// the first one is still waiting on scores. Money only counts settled holes, so this is how far the number can be trusted.
+  int? get settledThru {
+    int? last;
+    for (final h in holes) {
+      if (h.waiting) break;
+      last = h.hole;
+    }
+    return last;
+  }
+
   // Players with the best result first: money when known, skins otherwise, then by id so the order is stable.
   List<String> get order {
     final ids = series.keys.toList();

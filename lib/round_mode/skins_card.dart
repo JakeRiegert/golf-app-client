@@ -171,10 +171,13 @@ _Big _bigNumber(SkinsTracker t, bool mine, String uid) {
   return _Big(money(net, signed: true), net > 0 ? 1 : (net < 0 ? -1 : 0));
 }
 
+/// "settled thru 4": the holes every score is in for. Skins on later holes are not counted yet.
+String _settled(SkinsTracker t) => t.settledThru == null ? 'none settled yet' : 'settled thru ${t.settledThru}';
+
 String _subline(SkinsTracker t, bool mine, String uid) {
-  if (!t.moneyKnown) return t.isFinal ? 'won in total' : 'won so far';
+  if (!t.moneyKnown) return t.isFinal ? 'won in total' : 'won · ${_settled(t)}';
   final each = t.perSkinCents > 0 ? ' · ${money(t.perSkinCents)} each' : '';
-  final soFar = t.isFinal ? '' : ' so far';
+  final soFar = t.isFinal ? '' : ' · ${_settled(t)}';
   if (!mine) return '${t.totalSkins} ${t.totalSkins == 1 ? 'skin' : 'skins'}$each$soFar · you are not in skins';
   final count = t.skinsBy[uid] ?? 0;
   return 'you · $count ${count == 1 ? 'skin' : 'skins'}$each$soFar';
