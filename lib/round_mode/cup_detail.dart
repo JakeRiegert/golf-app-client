@@ -60,7 +60,7 @@ class CupDetailPage extends StatelessWidget {
                 ),
                 if (banner != null && sealed.isNotEmpty) ..._seal(context, view, banner, sealed, shown),
                 const SizedBox(height: 18),
-                for (final d in view.days) _DayLine(day: d, view: view, onTap: d.stage == DayStage.toPlay ? null : () => _openDay(context, d)),
+                for (final d in view.days) _DayLine(tournamentId: tournamentId, day: d, view: view, onTap: d.stage == DayStage.toPlay ? null : () => _openDay(context, d)),
                 if (!spectator) _PotFooter(tournamentId: tournamentId, view: view),
               ],
             ),
@@ -115,13 +115,26 @@ class CupDetailPage extends StatelessWidget {
 
 // One day: its number and name, and the points each team took from it.
 class _DayLine extends StatelessWidget {
-  const _DayLine({required this.day, required this.view, required this.onTap});
+  const _DayLine({required this.tournamentId, required this.day, required this.view, required this.onTap});
+  final String tournamentId;
   final CupDay day;
   final CupView view;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    // A cup document written before it carried each day's points has none: read them from the day's own team document.
+    if (day.stage == DayStage.toPlay || day.totals.isNotEmpty) return _line(context, day);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('tournaments').doc(tournamentId).collection('rounds').doc(day.roundId).collection('standings').doc('teams').snapshots(),
+      builder: (context, snap) {
+        final totals = teamTotalsFrom(snap.data?.data()?['totals']);
+        return _line(context, totals.isEmpty ? day : day.withTotals(totals));
+      },
+    );
+  }
+
+  Widget _line(BuildContext context, CupDay day) {
     final rm = context.rm;
     final teams = view.teams;
     final colors = [for (var i = 0; i < teams.length; i++) teamColorAt(_rowOf(teams[i]), i, rm)];

@@ -111,4 +111,23 @@ void potTests() {
     expect(potStatus(isFinal: false, pending: false, cupWon: true, places: 2), 'LIVE');
     expect(potStatus(isFinal: false, pending: false, cupWon: false, places: 1), 'LIVE');
   });
+
+  group('a day on a cup document written before it carried the day points', () {
+    test('teamTotalsFrom reads a round\'s totals map and ignores junk', () {
+      final t = teamTotalsFrom({'p': {'points': 3.5, 'projected': 3.5, 'remaining': 0}, 's': {'points': 2.5}, 'x': 'no'});
+      expect(t.keys.toSet(), {'p', 's'});
+      expect(t['p']!.points, 3.5);
+      expect(t['s']!.projected, 0);
+      expect(teamTotalsFrom(null), isEmpty);
+    });
+
+    test('withTotals fills the day in and keeps everything else', () {
+      const day = CupDay(roundId: 'r1', number: 1, name: 'Day', stage: DayStage.done, source: 'match', pool: 6, totals: {});
+      final filled = day.withTotals(teamTotalsFrom({'p': {'points': 4, 'projected': 4, 'remaining': 0}}));
+      expect(filled.totalsOf('p').points, 4);
+      expect(filled.roundId, 'r1');
+      expect(filled.stage, DayStage.done);
+      expect(day.totalsOf('p').points, 0);
+    });
+  });
 }

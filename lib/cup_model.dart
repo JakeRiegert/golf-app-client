@@ -33,6 +33,9 @@ class CupDay {
   final num? pool;
   final Map<String, TeamTotals> totals;
 
+  /// The same day with the points read from the round's own team document (a cup document written before it carried them).
+  CupDay withTotals(Map<String, TeamTotals> t) => CupDay(roundId: roundId, number: number, name: name, stage: stage, source: source, pool: pool, totals: t);
+
   TeamTotals totalsOf(String teamId) => totals[teamId] ?? const TeamTotals(points: 0, projected: 0, remaining: 0);
   String get label => 'Day $number';
   String get title => name == null || name!.isEmpty ? label : '$label \u00B7 $name';
@@ -134,10 +137,7 @@ class CupView {
         stage: status == 'finalized' || status == 'pending_review' ? DayStage.done : (status == 'scheduled' ? DayStage.toPlay : DayStage.live),
         source: '${r['source']}',
         pool: r['pool'] is num ? r['pool'] as num : null,
-        totals: {
-          for (final e in rawTotals.entries)
-            if (e.value is Map) e.key: TeamTotals(points: _n((e.value as Map)['points']), projected: _n((e.value as Map)['projected']), remaining: _n((e.value as Map)['remaining'])),
-        },
+        totals: teamTotalsFrom(rawTotals),
       ));
     }
     final cup = doc['cup'] is Map ? Map<String, dynamic>.from(doc['cup'] as Map) : const <String, dynamic>{};
@@ -158,6 +158,13 @@ class CupView {
     );
   }
 }
+
+/// The points of each team from a `totals` map ({teamId: {points, projected, remaining}}); empty when there is none.
+Map<String, TeamTotals> teamTotalsFrom(Object? raw) => {
+  if (raw is Map)
+    for (final e in raw.entries)
+      if (e.value is Map) '${e.key}': TeamTotals(points: _n((e.value as Map)['points']), projected: _n((e.value as Map)['projected']), remaining: _n((e.value as Map)['remaining'])),
+};
 
 /// "5\u00BD \u2013 2\u00BD" for a two team day or cup.
 String pairText(num a, num b) => '${pointsText(a)} \u2013 ${pointsText(b)}';
