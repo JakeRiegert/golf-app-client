@@ -1,0 +1,97 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:golf_app_client/cup_model.dart';
+
+Map<String, dynamic> doc({String state = 'open', String? leader, num? pool = 12, List<Map<String, dynamic>>? rounds, List<Map<String, dynamic>>? teams}) => {
+      'enabled': true,
+      'pool': pool,
+      'teams': teams ??
+          [
+            {'teamId': 'a', 'name': 'Pine', 'color': '#3DD6A3', 'points': 5.5, 'projected': 6, 'remaining': 3},
+            {'teamId': 'b', 'name': 'Straw', 'color': '#F0C94A', 'points': 3, 'projected': 3.5, 'remaining': 3},
+          ],
+      'rounds': rounds ??
+          [
+            {'roundId': 'r1', 'number': 1, 'name': 'Best ball day', 'status': 'finalized', 'source': 'match', 'pool': 4, 'totals': {'a': {'points': 3, 'projected': 3, 'remaining': 0}, 'b': {'points': 1, 'projected': 1, 'remaining': 0}}},
+            {'roundId': 'r2', 'number': 2, 'status': 'live', 'source': 'aggregate', 'pool': 4, 'totals': {}},
+            {'roundId': 'r3', 'number': 3, 'status': 'scheduled', 'source': 'match', 'pool': null, 'totals': {}},
+          ],
+      'cup': {'state': state, 'leaderTeamId': leader},
+    };
+
+Map<String, dynamic> day(int n, String status) => {'roundId': 'r$n', 'number': n, 'status': status, 'source': 'match', 'pool': status == 'scheduled' ? null : 4, 'totals': {}};
+
+void main() {
+  test('off when the competition is off or missing', () {
+    expect(CupView.from(null).enabled, isFalse);
+    expect(CupView.from({'enabled': false}).enabled, isFalse);
+  });
+
+  test('reads teams, days and the pool', () {
+    final v = CupView.from(doc());
+    expect(v.twoTeams, isTrue);
+    expect(v.days.map((d) => d.stage), [DayStage.done, DayStage.live, DayStage.toPlay]);
+    expect(v.days.first.totalsOf('a').points, 3);
+    expect(v.days.first.totalsOf('zzz').points, 0);
+    expect(v.days.first.title, 'Day 1 \u00B7 Best ball day');
+    expect(v.days[1].title, 'Day 2');
+    expect(v.pool, 12);
+  });
+
+  test('status word follows the days', () {
+    expect(CupView.from(doc()).status, 'LIVE');
+    expect(CupView.from(doc(rounds: [day(1, 'finalized'), day(2, 'scheduled')])).status, 'AFTER 1 OF 2');
+    expect(CupView.from(doc(rounds: [day(1, 'finalized')])).status, 'FINAL');
+    expect(CupView.from(doc(rounds: [day(1, 'scheduled')])).status, 'NOT STARTED');
+  });
+
+  test('clinch is more than half the pool, two teams only', () {
+    expect(CupView.from(doc()).clinch, 6.5);
+    expect(CupView.from(doc(pool: 11)).clinch, 6);
+    final three = CupView.from(doc(teams: [
+      {'teamId': 'a', 'name': 'A', 'points': 1},
+      {'teamId': 'b', 'name': 'B', 'points': 1},
+      {'teamId': 'c', 'name': 'C', 'points': 1},
+    ]));
+    expect(three.clinch, isNull);
+    expect(three.poolLine, '12 points in the cup');
+    expect(CupView.from(doc()).poolLine, '12 points in the cup \u00B7 6\u00BD clinches');
+  });
+
+  test('headline says what the leader needs, or how it ended', () {
+    expect(CupView.from(doc()).headline, 'Pine need 1 more to win the cup');
+    expect(CupView.from(doc(state: 'dormant', leader: 'a')).headline, "Pine can't lose the cup now");
+    expect(CupView.from(doc(state: 'won', leader: 'a')).headline, 'Pine win the cup');
+    expect(CupView.from(doc(state: 'tied')).headline, 'The cup finished level');
+    final level = CupView.from(doc(teams: [
+      {'teamId': 'a', 'name': 'Pine', 'points': 2},
+      {'teamId': 'b', 'name': 'Straw', 'points': 2},
+    ]));
+    expect(level.headline, 'Level at 2');
+    final start = CupView.from(doc(teams: [
+      {'teamId': 'a', 'name': 'Pine', 'points': 0},
+      {'teamId': 'b', 'name': 'Straw', 'points': 0},
+    ]));
+    expect(start.headline, 'First to 6\u00BD takes the cup');
+  });
+
+  test('three teams: lead by, no clinch', () {
+    final v = CupView.from(doc(teams: [
+      {'teamId': 'a', 'name': 'A', 'points': 4},
+      {'teamId': 'b', 'name': 'B', 'points': 3},
+      {'teamId': 'c', 'name': 'C', 'points': 1},
+    ]));
+    expect(v.headline, 'A lead by 1');
+  });
+
+  test('a pool still unknown gives no clinch line', () {
+    final v = CupView.from(doc(pool: null));
+    expect(v.poolLine, isNull);
+    expect(v.clinch, isNull);
+  });
+
+  test('text helpers', () {
+    expect(pairText(5.5, 2.5), '5\u00BD \u2013 2\u00BD');
+    expect(dollarsText(16000), '\$160');
+    expect(dollarsText(1250), '\$12.50');
+  });
+}

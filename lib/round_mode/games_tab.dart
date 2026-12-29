@@ -6,6 +6,7 @@ import '../match_model.dart' show matchEnabled;
 import '../skins_panel.dart' show SkinsPanel;
 import '../stableford_model.dart' show stablefordOn;
 import 'best_ball_card.dart';
+import 'cup_card.dart';
 import 'match_game.dart';
 import 'rm_theme.dart';
 import 'team_card.dart';
@@ -36,6 +37,7 @@ class GamesTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
+        CupGame(tournamentId: tournamentId, spectator: !inRound && !isAdmin),
         if (skinsOn)
           SkinsGame(
             tournamentId: tournamentId,
