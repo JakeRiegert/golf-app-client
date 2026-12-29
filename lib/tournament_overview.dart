@@ -54,7 +54,7 @@ class TournamentOverview extends StatelessWidget {
                 _Line('Status', started ? 'Started (players can no longer change their team or handicap)' : 'Not started (players can still pick their team and handicap)'),
                 _Line('Who can watch', data['visibility'] == 'public' ? 'Public: anyone signed in' : 'Private: members only'),
                 if (dates.isNotEmpty) _Line('Dates', dates),
-                if (data['wagerPotAmount'] is num) _Line('Team pot entry', '\$${data['wagerPotAmount']} each (locks when the first round starts)'),
+                if (!watching && data['wagerPotAmount'] is num) _Line('Team pot entry', '\$${data['wagerPotAmount']} each (locks when the first round starts)'),
                 if (!watching && data['visibility'] == 'public')
                   Row(
                     children: [

@@ -337,10 +337,17 @@ class _RoundCardState extends State<_RoundCard> {
     }
     await _run(() async {
       final roster = await _tournament.collection('players').get();
-      final ids = [
+      // In the order they joined (the roster comes back sorted by id, which is no order a person would expect).
+      final joined = [
         for (final doc in roster.docs)
-          if (doc.data()['withdrawn'] != true) doc.id,
-      ];
+          if (doc.data()['withdrawn'] != true) doc,
+      ]..sort((x, y) {
+          final a = x.data()['joinedAt'];
+          final b = y.data()['joinedAt'];
+          if (a is Timestamp && b is Timestamp) return a.compareTo(b);
+          return a is Timestamp ? -1 : (b is Timestamp ? 1 : 0);
+        });
+      final ids = [for (final doc in joined) doc.id];
       if (ids.isEmpty) {
         if (mounted) {
           showErrorMessage(context, 'There is nobody on the roster yet.');

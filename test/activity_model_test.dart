@@ -177,6 +177,19 @@ void main() {
     expect(event('card_marked_incomplete', data: {'marked': ['sam', 'alex']}).people(), {'jake', 'sam', 'alex'});
   });
 
+  test('a correction names everyone whose skins or money it moved, so no name reads as Someone', () {
+    final e = event('score_corrected', target: 'jake', data: {
+      'skins': {
+        'holes': [{'hole': 3, 'from': 'sam', 'to': 'alex'}],
+        'money': {'alex': 88, 'kim': 136, 'jake': -268},
+      },
+      'groupSkins': {'holes': [], 'money': {'lee': 44}},
+    });
+    expect(e.people(), {'jake', 'alex', 'kim', 'lee'});
+    expect(event('skins_payment_received', data: {'fromId': 'lee', 'toId': 'sam', 'cents': 600}).people(), {'jake', 'lee', 'sam'});
+    expect(event('group_skins_moved', data: {'correctedPlayerId': 'kim'}).people(), {'jake', 'kim'});
+  });
+
   test('team and co-admin lines', () {
     expect(describeEvent(event('teams_created', data: {'count': 2, 'names': ['Red', 'Blue']}), name), 'Jake created 2 teams: Red and Blue.');
     expect(describeEvent(event('team_assigned', target: 'sam', changes: {'teamId': {'from': null, 'to': 't1'}}, data: {'teamName': 'Red'}), name), 'Jake put Sam on Red.');

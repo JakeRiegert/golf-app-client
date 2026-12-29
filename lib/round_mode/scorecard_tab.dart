@@ -193,6 +193,21 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
     _draft.remove('$playerId|$hole');
   }
 
+  // The official scores with this phone's not-yet-processed submissions laid over them (the newest phone time wins, as on the server).
+  Map<String, Map<int, ScoreRow>> _withPending(Map<String, Map<int, ScoreRow>> official, List<QueryDocumentSnapshot<Map<String, dynamic>>> subs) {
+    final rows = <ScoreRow>[for (final holes in official.values) ...holes.values];
+    for (final sub in subs) {
+      final d = sub.data();
+      if (d['outcome'] != null) continue; // already processed: the official score (or the rejection) says what happened
+      final playerId = d['playerId'];
+      final hole = d['hole'];
+      final strokes = d['strokes'];
+      if (playerId is! String || hole is! num || strokes is! num) continue;
+      rows.add(ScoreRow(playerId: playerId, hole: hole.toInt(), strokes: strokes.toInt(), kind: (d['kind'] as String?) ?? 'played', clientTime: ((d['clientTime'] as num?) ?? 0).toInt()));
+    }
+    return latestScores(rows);
+  }
+
   // What happened to the last thing sent for this player and hole, or null when there is nothing to say.
   ({String text, bool bad})? _stateOf(List<QueryDocumentSnapshot<Map<String, dynamic>>> subs, String playerId, int hole, ScoreRow? saved) {
     QueryDocumentSnapshot<Map<String, dynamic>>? last;
@@ -238,9 +253,9 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
       stream: _scores,
       builder: (context, scoreSnap) {
         if (scoreSnap.hasError) return _Notice(title: 'Could not load scores', text: '${scoreSnap.error}');
-        final latest = latestScores(_rows(scoreSnap.data));
+        final official = latestScores(_rows(scoreSnap.data));
         if (_hole == null && scoreSnap.hasData) {
-          _hole = groupIds.isEmpty ? holes.first : holes.firstWhere((h) => groupIds.any((p) => latest[p]?[h] == null), orElse: () => holes.last);
+          _hole = groupIds.isEmpty ? holes.first : holes.firstWhere((h) => groupIds.any((p) => official[p]?[h] == null), orElse: () => holes.last);
         }
         final hole = _hole ?? holes.first;
         final par = _parOf(hole);
@@ -248,6 +263,9 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
           stream: _mine,
           builder: (context, mineSnap) {
             final subs = mineSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+            // What the server has written, plus anything sent from this phone that it has not processed yet. Without the
+            // second part a Pickup tapped just before Save hole looks unscored, and Save writes the expected score over it.
+            final latest = _withPending(official, subs);
             // Players with no saved score and nothing tapped are saved at their expected score when you press Save.
             final suggested = [for (final p in groupIds) if (_draft['$p|$hole'] == null && latest[p]?[hole] == null && _expectedFor(p, hole) != null) p];
             final changed = [

@@ -54,6 +54,15 @@ class FeedEvent {
     if (type == 'side_hole_story') for (final id in (data['playerIds'] as List?) ?? const []) '$id',
     for (final key in ['marked', 'cleared'])
       for (final id in (data[key] as List?) ?? const []) '$id',
+    // The players a correction moved skins money or skins to, and who paid whom: the line names them all.
+    for (final key in ['correctedPlayerId', 'fromId', 'toId'])
+      if (data[key] is String) data[key] as String,
+    for (final key in ['skins', 'groupSkins'])
+      if (data[key] is Map) ...[
+        for (final id in ((data[key] as Map)['money'] as Map?)?.keys ?? const []) '$id',
+        for (final h in ((data[key] as Map)['holes'] as List?) ?? const [])
+          if (h is Map && h['to'] != null) '${h['to']}',
+      ],
     for (final change in changes.entries)
       if (change.key == 'coAdminId') ...[
         if ((change.value as Map)['from'] is String) (change.value as Map)['from'] as String,
