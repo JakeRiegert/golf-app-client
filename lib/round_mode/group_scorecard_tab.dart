@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../round_end_panel.dart' show FinishCardButton;
 import '../rounds_section.dart' show playerNameOf;
 import '../scoring_helpers.dart';
-import '../side_score_model.dart' show sideFormatOn;
+import '../side_score_model.dart' show playersWithoutSide, sideFormatOn;
 import 'rm_model.dart';
 import 'rm_theme.dart';
 import 'scorecard_tab.dart' show ScoreMark;
@@ -57,6 +57,9 @@ class _GroupScorecardTabState extends State<GroupScorecardTab> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _scores =
       FirebaseFirestore.instance.collection('tournaments').doc(widget.tournamentId).collection('rounds').doc(widget.roundId).collection('scores').snapshots();
 
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _sideCards =
+      FirebaseFirestore.instance.collection('tournaments').doc(widget.tournamentId).collection('rounds').doc(widget.roundId).collection('sideCards').snapshots();
+
   String? _groupId;
   String _namesKey = '';
   Future<List<String>>? _names;
@@ -80,9 +83,6 @@ class _GroupScorecardTabState extends State<GroupScorecardTab> {
   @override
   Widget build(BuildContext context) {
     final rm = context.rm;
-    if (sideFormatOn(widget.round)) {
-      return const _Quiet(text: 'No group scorecard for this format yet.');
-    }
     final groups = widget.groups;
     final mine = groups.where((g) => (g.data()['playerIds'] as List).contains(widget.uid)).firstOrNull;
     final group = groups.where((g) => g.id == _groupId).firstOrNull ?? mine ?? (widget.isAdmin ? groups.firstOrNull : null);
@@ -90,6 +90,7 @@ class _GroupScorecardTabState extends State<GroupScorecardTab> {
     final ids = List<String>.from(group.data()['playerIds'] as List);
     final holes = holesOfRound(_firstHole, _holesPlanned, _skipped);
     final chunks = splitNines(holes);
+    if (sideFormatOn(widget.round)) return _sideCard(groups, group, mine?.id, ids, holes, chunks);
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _scores,
       builder: (context, snap) {
@@ -135,6 +136,74 @@ class _GroupScorecardTabState extends State<GroupScorecardTab> {
                   const SizedBox(height: 8),
                   Align(alignment: Alignment.centerLeft, child: FinishCardButton(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: group.id, label: 'Hand card to organizer')),
                 ],
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // One ball per side: a row per side (its score on each hole), not per player. Reading only, the HOLE tab does not take side
+  // scores in round mode yet.
+  Widget _sideCard(List<QueryDocumentSnapshot<Map<String, dynamic>>> groups, QueryDocumentSnapshot<Map<String, dynamic>> group, String? mineId, List<String> ids, List<int> holes, List<List<int>> chunks) {
+    final rm = context.rm;
+    final sides = [
+      for (final raw in (group.data()['teamSides'] as List?) ?? const [])
+        if (raw is Map && raw['id'] is String) (id: raw['id'] as String, playerIds: [for (final p in (raw['playerIds'] as List?) ?? const []) '$p']),
+    ];
+    final bare = playersWithoutSide(ids, group.data()['teamSides']);
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _sideCards,
+      builder: (context, snap) {
+        if (snap.hasError) return _Quiet(text: '${snap.error}');
+        final latest = <String, Map<int, ScoreRow>>{};
+        for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
+          final byHole = <int, ScoreRow>{};
+          for (final e in ((d.data()['holes'] as Map?) ?? const {}).entries) {
+            final hole = int.tryParse('${e.key}');
+            final v = e.value;
+            if (hole == null || v is! Map || v['strokes'] is! num) continue;
+            byHole[hole] = ScoreRow(playerId: d.id, hole: hole, strokes: (v['strokes'] as num).toInt(), kind: v['kind'] == 'pickup' ? 'pickup' : 'played', clientTime: ((v['clientTime'] as num?) ?? 0).toInt());
+          }
+          latest[d.id] = byHole;
+        }
+        final everyone = [for (final s in sides) ...s.playerIds, ...bare];
+        return FutureBuilder<List<String>>(
+          future: _namesFor(everyone),
+          builder: (context, names) {
+            final byId = {for (var i = 0; i < everyone.length; i++) everyone[i]: shortName(names.data != null && names.data!.length == everyone.length ? names.data![i] : '...')};
+            final titles = [for (final s in sides) s.playerIds.map((p) => byId[p] ?? '...').join(' & ')];
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 24),
+              children: [
+                if (widget.isAdmin && groups.length > 1) _picker(groups, group.id, mineId),
+                if (sides.isEmpty)
+                  Text('No sides yet.', style: TextStyle(color: rm.muted))
+                else
+                  for (var c = 0; c < chunks.length; c++) ...[
+                    NineTable(
+                      holes: chunks[c],
+                      totalLabel: chunks.length == 1 ? null : (c == 0 ? 'OUT' : 'IN'),
+                      grandTotal: c == chunks.length - 1,
+                      allHoles: holes,
+                      ids: [for (final s in sides) s.id],
+                      names: titles,
+                      latest: latest,
+                      parOf: _parOf,
+                      nameW: 84,
+                      onTap: null,
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                if (latest.values.any((m) => m.values.any((r) => r.isPickup))) ...[const PickupLegend(), const SizedBox(height: 8)],
+                if (widget.round['status'] == 'live' && ids.contains(widget.uid)) ...[
+                  const SizedBox(height: 18),
+                  Text('Done? Let the organizer know.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerLeft, child: FinishCardButton(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: group.id, label: 'Hand card to organizer')),
+                ],
+                if (bare.isNotEmpty) Text('Not on a side: ${bare.map((p) => byId[p] ?? '...').join(', ')}', style: TextStyle(color: rm.muted, fontSize: 12)),
               ],
             );
           },
@@ -193,6 +262,7 @@ class NineTable extends StatelessWidget {
     required this.latest,
     required this.parOf,
     required this.onTap,
+    this.nameW = 50,
   });
 
   final List<int> holes;
@@ -205,13 +275,14 @@ class NineTable extends StatelessWidget {
   final int Function(int hole) parOf;
   // Null makes the table read-only (the player card sheet).
   final ValueChanged<int>? onTap;
+  // The width of the name column; a side ('Jake & Sam') needs more than a single name.
+  final double nameW;
 
   @override
   Widget build(BuildContext context) {
     final rm = context.rm;
     return LayoutBuilder(
       builder: (context, box) {
-        const nameW = 50.0;
         const totalW = 32.0;
         final totals = (totalLabel != null ? 1 : 0) + (grandTotal ? 1 : 0);
         final cell = ((box.maxWidth - nameW - totals * totalW) / holes.length).clamp(24.0, 40.0);
