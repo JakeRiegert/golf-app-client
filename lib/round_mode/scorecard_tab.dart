@@ -333,7 +333,10 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                       if (widget.round['status'] == 'finalized')
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
-                          child: Text('Round ended. Only the organizer can edit.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                          child: Text(
+                            widget.isAdmin ? 'Round ended. Only you can change scores now, and the whole field sees every change in the feed.' : 'Round ended. Only the organizer can edit.',
+                            style: TextStyle(color: rm.muted, fontSize: 12),
+                          ),
                         ),
                     ],
                   ),
