@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'section_card.dart';
 import 'stretch_table.dart';
 import 'package:flutter/material.dart';
 
@@ -47,9 +48,8 @@ class _RoundSidePanelState extends State<RoundSidePanel> {
         final standings = snapshot.data?.data();
         final entries = bestBallOrdered(bestBallEntries(standings), net: _net);
         final ids = {for (final e in entries) ...e.playerIds};
-        return Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: Column(
+        return SectionCard(
+ child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(sideFormatName(setup), style: theme.textTheme.titleLarge),

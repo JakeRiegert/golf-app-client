@@ -215,3 +215,37 @@ class WithNames extends StatelessWidget {
     );
   }
 }
+
+/// A row of chips on one line: centred when they all fit, and a sideways scroll (never a second row) when they do not.
+class ScrollChips extends StatelessWidget {
+  const ScrollChips({super.key, required this.children, this.spacing = 6, this.alignStart = false});
+
+  final List<Widget> children;
+  final double spacing;
+  // Left-aligned instead of centred when there is room (a filter row that sits under a left-aligned heading).
+  final bool alignStart;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        // Always scrollable by drag, including with a mouse on the web.
+        physics: const ClampingScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: box.hasBoundedWidth ? box.maxWidth : 0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: alignStart ? MainAxisAlignment.start : MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) SizedBox(width: spacing),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

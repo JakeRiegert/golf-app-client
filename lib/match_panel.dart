@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'dialog_utils.dart';
+import 'match_card_model.dart';
 import 'match_model.dart';
+import 'round_mode/match_card.dart';
 import 'rounds_section.dart' show playerNameOf;
 import 'side_score_model.dart' show sideSetupOf;
 import 'skins_panel.dart' show sendCall;
@@ -419,6 +421,7 @@ class MatchBoard extends StatefulWidget {
     required this.uid,
     this.isAdmin = false,
     this.spectator = false,
+    this.roundMode = false,
   });
 
   final String tournamentId;
@@ -427,6 +430,8 @@ class MatchBoard extends StatefulWidget {
   final String uid;
   final bool isAdmin;
   final bool spectator;
+  // Draws each match with the round-mode cards (three-score row, hole tiles) instead of the plain harness text.
+  final bool roundMode;
 
   @override
   State<MatchBoard> createState() => _MatchBoardState();
@@ -515,6 +520,18 @@ class _MatchBoardState extends State<MatchBoard> {
         final data = snapshot.data?.data();
         final matches = [for (final m in (data?['matches'] as List?) ?? const []) Map<String, dynamic>.from(m as Map)];
         _load([for (final m in matches) for (var i = 0; i < 2; i++) ..._side(m, i)]);
+        if (widget.roundMode) {
+          if (matches.isEmpty) {
+            return Text(status == 'scheduled' ? 'Matches show here once the round starts.' : 'No matches are set up in this round.', style: theme.textTheme.bodySmall);
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(setupLine(setup, showMoney: !widget.spectator), style: theme.textTheme.bodySmall)),
+              for (final m in matchesMineFirst(matches, widget.uid)) _detailCard(m, setup, status),
+            ],
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -532,6 +549,28 @@ class _MatchBoardState extends State<MatchBoard> {
           ],
         );
       },
+    );
+  }
+
+  String _shown(String id) => id == widget.uid ? 'You' : _name(id);
+
+  Widget _detailCard(Map<String, dynamic> match, MatchSetup setup, String status) {
+    final summary = MatchSummary.from(match, setup);
+    final result = match['result'] is Map;
+    final mine = summary.involves(widget.uid);
+    final canConcede = !widget.spectator && result && (widget.isAdmin || (mine && status == 'live')) && (status == 'live' || (widget.isAdmin && status == 'finalized'));
+    return MatchDetailCard(
+      summary: summary,
+      match: match,
+      setup: setup,
+      uid: widget.uid,
+      name: _shown,
+      canConcede: canConcede,
+      canDecide: widget.isAdmin && status == 'finalized',
+      busy: _busy,
+      onConcede: () => _concede(match),
+      onUndo: (hole) => _undo(match, hole),
+      onDecide: (part) => _decide('${match['matchId']}', part),
     );
   }
 

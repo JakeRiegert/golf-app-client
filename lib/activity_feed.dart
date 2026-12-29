@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'round_mode/blocks.dart' show ScrollChips;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -118,8 +119,9 @@ class _ActivityFeedState extends State<ActivityFeed> {
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
-            Wrap(
+            ScrollChips(
               spacing: 8,
+              alignStart: true,
               children: [
                 for (final c in ['all', 'essentials', 'changes', 'roster', 'scoring'])
                   ChoiceChip(label: Text(c == 'all' ? 'All' : '${c[0].toUpperCase()}${c.substring(1)}'), selected: _filter == c, onSelected: (_) => setState(() => _filter = c)),

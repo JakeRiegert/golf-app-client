@@ -1,0 +1,251 @@
+import 'package:flutter/material.dart';
+
+import '../match_card_model.dart';
+import '../match_model.dart';
+import 'blocks.dart';
+import 'rm_theme.dart';
+
+// A match as the real app draws it: a three-score row (points each side, the status in grey between), then a strip with one
+// tile per hole coloured by who won it. The folded card shows each match as a compact row; the detail screen shows the
+// full card with the nine-hole tiles, the parts, strokes, concessions and the buttons.
+
+/// The colour of each side: the person looking is always the main green, their opponent violet; in someone else's match the
+/// sides are violet and blue.
+List<Color> sideColors(MatchSummary s, String uid, RmColors rm) {
+  final mine = s.sideOf(uid);
+  if (mine == 0) return [rm.score, rm.match];
+  if (mine == 1) return [rm.match, rm.score];
+  return [rm.match, const Color(0xFF4DB8FF)];
+}
+
+/// "You & Sam", "Alex": the names of a side, with "You" for the person looking.
+String sideName(List<String> ids, String Function(String id) name) => ids.map(name).join(' & ');
+
+/// The three-score row for one match.
+class MatchScoreRow extends StatelessWidget {
+  const MatchScoreRow({super.key, required this.summary, required this.uid, required this.name, this.big = false});
+  final MatchSummary summary;
+  final String uid;
+  final String Function(String id) name;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    final c = sideColors(summary, uid, rm);
+    String score(int i) => summary.settled ? pointsText(summary.points[i]) : '\u2013';
+    return ThreeScore(
+      leftName: sideName(summary.sides[0], name),
+      leftScore: score(0),
+      rightName: sideName(summary.sides[1], name),
+      rightScore: score(1),
+      middle: summary.middle,
+      middleSub: summary.sub.isEmpty ? null : summary.sub,
+      leftColor: summary.leader == 0 ? c[0] : null,
+      rightColor: summary.leader == 1 ? c[1] : null,
+      big: big,
+    );
+  }
+}
+
+/// One small tile per hole: the winner's colour, grey for a halved hole, an outline for one not yet played.
+class HoleStrip extends StatelessWidget {
+  const HoleStrip({super.key, required this.holes, required this.colors, this.height = 18});
+  final List<HoleDot> holes;
+  final List<Color> colors;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return SizedBox(
+      height: height,
+      child: Row(
+        children: [
+          for (final h in holes)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 1),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: h.winner != null ? colors[h.winner!].withValues(alpha: 0.9) : (h.halved ? rm.line : null),
+                    border: h.complete ? null : Border.all(color: rm.line),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The folded view of one match: the score row over the strip.
+class MatchMiniCard extends StatelessWidget {
+  const MatchMiniCard({super.key, required this.summary, required this.uid, required this.name});
+  final MatchSummary summary;
+  final String uid;
+  final String Function(String id) name;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MatchScoreRow(summary: summary, uid: uid, name: name),
+        const SizedBox(height: 8),
+        HoleStrip(holes: summary.holes, colors: sideColors(summary, uid, rm)),
+      ],
+    );
+  }
+}
+
+/// The full card for the detail screen. Buttons are given as callbacks so the screen that owns the calls stays in charge.
+class MatchDetailCard extends StatelessWidget {
+  const MatchDetailCard({
+    super.key,
+    required this.summary,
+    required this.match,
+    required this.setup,
+    required this.uid,
+    required this.name,
+    required this.canConcede,
+    required this.canDecide,
+    required this.busy,
+    required this.onConcede,
+    required this.onUndo,
+    required this.onDecide,
+  });
+
+  final MatchSummary summary;
+  final Map<String, dynamic> match;
+  final MatchSetup setup;
+  final String uid;
+  final String Function(String id) name;
+  final bool canConcede;
+  // The organizer may decide what an unfinished part is worth once the round has ended.
+  final bool canDecide;
+  final bool busy;
+  final VoidCallback onConcede;
+  final void Function(int hole) onUndo;
+  final void Function(String part) onDecide;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    final s = summary;
+    final colors = sideColors(s, uid, rm);
+    final a = sideName(s.sides[0], name);
+    final b = sideName(s.sides[1], name);
+    final result = match['result'] is Map ? Map<String, dynamic>.from(match['result'] as Map) : null;
+    final segments = [for (final x in (result?['segments'] as List?) ?? const []) Map<String, dynamic>.from(x as Map)];
+    final strokes = result == null || !setup.net ? null : strokesLine(result, name, sides: s.sides);
+    final conceded = result == null ? const <Map<String, int>>[] : concededHoles(result);
+    final mine = s.involves(uid);
+    String initial(int i) => name(s.sides[i].first).characters.first.toUpperCase();
+    final marks = initial(0) == initial(1) ? ['1', '2'] : [initial(0), initial(1)];
+    final nines = splitHoles(s.holes);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: mine ? rm.raised : rm.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: mine ? rm.match : rm.line)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('GROUP ${s.groupOrder ?? ''}', style: TextStyle(color: rm.muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+          const SizedBox(height: 8),
+          MatchScoreRow(summary: s, uid: uid, name: name, big: true),
+          if (s.blocked == 'mixedTables')
+            _note(rm, "Not scored: these players play different hole rankings (men's and women's). Match play does not compare those yet.")
+          else if (s.blocked == 'noCourse')
+            _note(rm, 'Not scored: the round has no course yet.'),
+          if (s.holes.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            for (final nine in nines) ...[
+              Row(
+                children: [
+                  for (var i = 0; i < 9; i++)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: i < nine.length ? _tile(nine[i], colors, marks) : const SizedBox.shrink(),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+            ],
+            Text('${marks[0]} = $a, ${marks[1]} = $b${conceded.isNotEmpty ? '. * conceded' : ''}', style: TextStyle(color: rm.muted, fontSize: 11)),
+          ],
+          if (segments.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            for (final seg in segments) ..._segment(context, rm, seg, a, b),
+          ],
+          if (strokes != null) _note(rm, 'Strokes: $strokes'),
+          if (result != null && (result['handicapMissing'] as List?)?.isNotEmpty == true)
+            _note(rm, 'No handicap for ${sideText([for (final id in result['handicapMissing'] as List) name('$id')])}: counted as 0.'),
+          for (final c in conceded)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.flag_outlined, size: 16, color: rm.muted),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text('Hole ${c['hole']} conceded by ${c['side'] == 0 ? a : b}', style: TextStyle(color: rm.muted, fontSize: 12))),
+                  if (canConcede) TextButton(onPressed: busy ? null : () => onUndo(c['hole']!), child: const Text('Take back')),
+                ],
+              ),
+            ),
+          if (canConcede)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: busy ? null : onConcede, icon: const Icon(Icons.flag_outlined, size: 18), label: const Text('Concede a hole'))),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _note(RmColors rm, String text) => Padding(padding: const EdgeInsets.only(top: 8), child: Text(text, style: TextStyle(color: rm.muted, fontSize: 12, height: 1.3)));
+
+  Widget _tile(HoleDot h, List<Color> colors, List<String> marks) {
+    final win = h.winner;
+    final mark = win != null ? '${marks[win]}${h.conceded != null ? '*' : ''}' : (h.halved ? '\u2013' : '');
+    return HoleTile(hole: h.hole, mark: mark, color: win == null ? null : colors[win]);
+  }
+
+  List<Widget> _segment(BuildContext context, RmColors rm, Map<String, dynamic> seg, String a, String b) {
+    final done = seg['points'] != null;
+    final points = segmentPoints(seg, a, b);
+    return [
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 82, child: Text(partName('${seg['key']}', three: setup.three), style: TextStyle(color: rm.text, fontWeight: FontWeight.w700, fontSize: 13))),
+            Expanded(
+              child: Text(
+                '${segmentLine(seg, a, b)}${points == null ? '' : '\n$points'}',
+                style: TextStyle(color: done ? rm.text : rm.muted, fontSize: 13, height: 1.3),
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (canDecide && seg['state'] == 'unfinished')
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(onPressed: busy ? null : () => onDecide('${seg['key']}'), child: Text(seg['decision'] == null ? 'Decide what it is worth' : 'Change the decision')),
+        ),
+    ];
+  }
+}
+
+/// Cuts a match's holes into the nines a card prints.
+List<List<HoleDot>> splitHoles(List<HoleDot> holes) {
+  if (holes.length <= 9) return [holes];
+  return [holes.sublist(0, 9), holes.sublist(9)];
+}

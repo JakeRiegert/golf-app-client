@@ -2,10 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../match_model.dart' show matchEnabled;
-import '../match_panel.dart' show MatchBoard;
 import '../skins_panel.dart' show SkinsPanel;
-import '../team_panel.dart' show RoundTeamsBoard;
+import 'match_game.dart';
 import 'rm_theme.dart';
+import 'team_card.dart';
 import 'skins_card.dart' show SkinsGame;
 
 // The Games tab: every game this round plays, each in its own colour (skins amber, match play violet, team points
@@ -43,12 +43,7 @@ class GamesTab extends StatelessWidget {
               child: SkinsPanel(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, canEdit: false, spectator: !inRound && !isAdmin),
             ),
           ),
-        if (matchOn)
-          _GameCard(
-            color: rm.match,
-            title: 'MATCH PLAY',
-            child: MatchBoard(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
-          ),
+        if (matchOn) MatchGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
         StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance.collection('tournaments').doc(tournamentId).snapshots(),
           builder: (context, snap) {
@@ -56,7 +51,7 @@ class GamesTab extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (teamsOn) _GameCard(color: rm.team, title: 'TEAM POINTS', child: RoundTeamsBoard(tournamentId: tournamentId, roundId: roundId)),
+                if (teamsOn) TeamPointsGame(tournamentId: tournamentId, roundId: roundId),
                 if (!skinsOn && !matchOn && !teamsOn)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),

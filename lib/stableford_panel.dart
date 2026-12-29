@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'section_card.dart';
 import 'stretch_table.dart';
 import 'package:flutter/material.dart';
 
@@ -82,9 +83,8 @@ class RoundStablefordPanel extends StatelessWidget {
       builder: (context, snapshot) {
         final standings = snapshot.data?.data();
         final entries = stablefordEntries(standings);
-        return Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: Column(
+        return SectionCard(
+ child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Stableford', style: theme.textTheme.titleLarge),

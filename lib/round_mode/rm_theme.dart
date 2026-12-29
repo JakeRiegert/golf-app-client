@@ -93,6 +93,7 @@ ThemeData roundModeTheme([RmColors c = RmColors.dark]) {
     onSecondaryContainer: c.text,
     surfaceContainerHighest: c.raised,
     outline: c.line,
+    outlineVariant: c.line,
   );
   return ThemeData(
     useMaterial3: true,
@@ -100,6 +101,7 @@ ThemeData roundModeTheme([RmColors c = RmColors.dark]) {
     scaffoldBackgroundColor: c.bg,
     canvasColor: c.bg,
     dividerColor: c.line,
+    dividerTheme: DividerThemeData(color: c.line, thickness: 1),
     cardTheme: CardThemeData(color: c.surface, elevation: 0, margin: EdgeInsets.zero),
     textTheme: ThemeData.dark().textTheme.apply(bodyColor: c.text, displayColor: c.text),
     extensions: [c],

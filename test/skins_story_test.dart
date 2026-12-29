@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golf_app_client/round_mode/rm_theme.dart';
+import 'package:golf_app_client/round_mode/skins_card.dart' show NetChartPainter;
 import 'package:golf_app_client/round_mode/skins_rows.dart';
 import 'package:golf_app_client/scoring_helpers.dart';
 import 'package:golf_app_client/skins_event_model.dart';
@@ -122,6 +123,28 @@ void main() {
     expect(find.textContaining('TO SCORE', findRichText: true), findsOneWidget);
   });
 
+  test('tapping on a dot names its hole, tapping a line alone picks the player, empty space picks nobody', () {
+    final painter = NetChartPainter(
+      series: {'a': [0, 0, 400, 400], 'b': [0, 0, 0, 0]},
+      colors: const {},
+      highlight: 'a',
+      zeroLine: Colors.grey,
+      textColor: Colors.grey,
+      money: true,
+    );
+    const size = Size(300, 200);
+    // Recompute where the dot at hole 2 sits: x = 44 + 2/3 * (300 - 54), y at the top value.
+    const dotX = 44 + 2 / 3 * (300 - 54);
+    final onDot = painter.idAt(size, const Offset(dotX, 10));
+    expect(onDot.id, 'a');
+    expect(onDot.point, 2);
+    final onLine = painter.idAt(size, const Offset(dotX + 40, 10));
+    expect(onLine.id, 'a');
+    expect(onLine.point, isNull);
+    final empty = painter.idAt(size, const Offset(250, 100));
+    expect(empty.id, isNull);
+  });
+
   group('event ticker', () {
     SkinsTracker round(Map<int, String> winners, {int paid = 500, int per = 400, required bool final_}) {
       final holes = [
@@ -175,6 +198,17 @@ void main() {
       final e = EventSkins.from([EventRound(number: 1, tracker: r1)]);
       expect(e.dashed, [false, true, true, true]);
       expect(r1.hasOpenHoles, isTrue);
+    });
+
+    test('a point on the line says which round and hole it is', () {
+      final r1 = round({1: 'jake', 3: 'kim'}, final_: true);
+      final r2 = round({2: 'jake'}, final_: true);
+      final e = EventSkins.from([EventRound(number: 1, tracker: r1), EventRound(number: 2, tracker: r2)]);
+      expect(e.eventPoint(1), (round: 1, hole: 1));
+      expect(e.eventPoint(4), (round: 1, hole: 4));
+      expect(e.eventPoint(5), isNull); // round 2's entry point
+      expect(e.eventPoint(7), (round: 2, hole: 2));
+      expect(e.eventPoint(99), isNull);
     });
 
     test('players missing from a round hold their line flat', () {

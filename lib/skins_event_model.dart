@@ -39,6 +39,18 @@ class EventSkins {
   final bool moneyKnown;
   final Map<String, int> skinsBy;
 
+  /// Which round and hole a point on the line is (null for a round's starting point).
+  ({int round, int hole})? eventPoint(int point) {
+    if (point < 1 || point >= xs.length) return null;
+    var k = rings.length - 1;
+    while (k > 0 && rings[k] > point - 1) {
+      k--;
+    }
+    final hole = point - rings[k];
+    if (hole < 1 || hole > rounds[k].tracker.holes.length) return null;
+    return (round: rounds[k].number, hole: rounds[k].tracker.holes[hole - 1].hole);
+  }
+
   List<String> get order {
     final ids = series.keys.toList();
     ids.sort((a, b) {

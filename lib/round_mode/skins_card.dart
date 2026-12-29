@@ -137,9 +137,7 @@ class SkinsFolded extends StatelessWidget {
               const SizedBox(height: 12),
               SkinsBars(tracker: t, uid: uid, height: 30),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
+              ScrollChips(
                 children: [for (final id in chipIds) MoneyChip(label: name(id), amount: _chipAmount(t, id), color: skinsColorOf(id, uid, rm), strong: id == uid)],
               ),
               if (others.isNotEmpty)
@@ -259,8 +257,8 @@ class NetChartPainter extends CustomPainter {
   String _label(double v) => money ? _dollars(v) : v.round().toString();
 
   /// The player whose line passes closest to a tap (within about 28 pixels), or null for a tap on empty space.
-  String? idAt(Size size, Offset p) {
-    if (series.isEmpty) return null;
+  ({String? id, int? point}) idAt(Size size, Offset p) {
+    if (series.isEmpty) return (id: null, point: null);
     final left = compact ? 2.0 : 44.0;
     final right = compact ? 2.0 : 10.0;
     final top = compact ? 4.0 : 10.0;
@@ -280,6 +278,7 @@ class NetChartPainter extends CustomPainter {
     double x(int i) => left + px[i] * w / maxX;
     double y(double v) => top + (hi - v) * h / (hi - lo);
     String? best;
+    int? bestPoint;
     var bestDist = 28.0;
     series.forEach((id, s) {
       for (var i = 1; i < s.length; i++) {
@@ -292,10 +291,25 @@ class NetChartPainter extends CustomPainter {
         if (d < bestDist) {
           bestDist = d;
           best = id;
+          bestPoint = null;
         }
       }
     });
-    return best;
+    // A tap right on a dot (a step up: a skin won) names that hole.
+    final line = best == null ? null : series[best];
+    if (line != null) {
+      var nearest = 22.0;
+      for (var i = 1; i < line.length; i++) {
+        if (line[i] > line[i - 1] && !(i - 1 < dashed.length && dashed[i - 1])) {
+          final d = (Offset(x(i), y(line[i])) - p).distance;
+          if (d < nearest) {
+            nearest = d;
+            bestPoint = i;
+          }
+        }
+      }
+    }
+    return (id: best, point: bestPoint);
   }
 
   @override
@@ -450,6 +464,8 @@ class SkinsDetailPage extends StatefulWidget {
 class _SkinsDetailPageState extends State<SkinsDetailPage> {
   // The player whose line is thick; null draws everyone alike.
   late String? _selected = widget.tracker.series.containsKey(widget.uid) ? widget.uid : (widget.tracker.order.isEmpty ? null : widget.tracker.order.first);
+  // The point of the chart tapped (a skin won): its hole shows under the chart. Cleared whenever the picked player changes.
+  int? _point;
   bool _event = false;
   Future<List<EventRound>>? _eventRounds;
 
@@ -458,6 +474,7 @@ class _SkinsDetailPageState extends State<SkinsDetailPage> {
   void _showEvent(bool on) {
     setState(() {
       _event = on;
+      _point = null;
       if (on) _eventRounds ??= loadEventRounds(widget.tournamentId!, showMoney: widget.showMoney);
     });
   }
@@ -490,7 +507,10 @@ class _SkinsDetailPageState extends State<SkinsDetailPage> {
                 final rounds = snap.data;
                 if (rounds == null) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
                 if (rounds.isEmpty) return Text('No round of this event has skins results yet.', style: TextStyle(color: rm.muted));
-                return _EventBody(event: EventSkins.from(rounds), uid: widget.uid, selected: _selected, onSelect: (id) => setState(() => _selected = id));
+                return _EventBody(event: EventSkins.from(rounds), uid: widget.uid, selected: _selected, point: _point, onSelect: (id, point) => setState(() {
+                  _selected = id;
+                  _point = point;
+                }));
               },
             )
           else
@@ -498,7 +518,11 @@ class _SkinsDetailPageState extends State<SkinsDetailPage> {
               tracker: widget.tracker,
               uid: widget.uid,
               selected: _selected,
-              onSelect: (id) => setState(() => _selected = id),
+              point: _point,
+              onSelect: (id, point) => setState(() {
+                _selected = id;
+                _point = point;
+              }),
               tournamentId: widget.tournamentId,
               roundId: widget.roundId,
               round: widget.round,
@@ -533,11 +557,12 @@ class _Segment extends StatelessWidget {
 // ---- one round -------------------------------------------------------------------------------------------------------
 
 class _RoundBody extends StatelessWidget {
-  const _RoundBody({required this.tracker, required this.uid, required this.selected, required this.onSelect, this.tournamentId, this.roundId, this.round});
+  const _RoundBody({required this.tracker, required this.uid, required this.selected, required this.point, required this.onSelect, this.tournamentId, this.roundId, this.round});
   final SkinsTracker tracker;
   final String uid;
   final String? selected;
-  final ValueChanged<String?> onSelect;
+  final int? point;
+  final void Function(String? id, int? point) onSelect;
   final String? tournamentId;
   final String? roundId;
   final Map<String, dynamic>? round;
@@ -602,7 +627,7 @@ class _RoundBody extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _PlayerChips(ids: chips, uid: uid, name: name, selected: sel, onSelect: onSelect),
+            _PlayerChips(ids: chips, uid: uid, name: name, selected: sel, onSelect: (id) => onSelect(id, null)),
             const SizedBox(height: 14),
             if (sel != null && t.series.containsKey(sel))
               _BigLine(
@@ -625,6 +650,13 @@ class _RoundBody extends StatelessWidget {
                 onPick: onSelect,
               ),
             ),
+            if (point != null && point! >= 1 && point! <= t.holes.length)
+              _PointCallout(
+                child: SkinHoleRow(verdict: verdictFor(t.holes[point! - 1], story: stories?[t.holes[point! - 1].hole], all: t.holes, index: point! - 1), tracker: t, uid: uid, name: name, selected: null),
+                onClose: () => onSelect(sel, null),
+              )
+            else if (t.holes.any((h) => h.won))
+              Padding(padding: const EdgeInsets.only(top: 4), child: Text('Tap a dot to see the score that won the hole.', style: TextStyle(color: rm.muted, fontSize: 11))),
             if (others.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -652,11 +684,12 @@ class _RoundBody extends StatelessWidget {
 // ---- the whole event -------------------------------------------------------------------------------------------------
 
 class _EventBody extends StatelessWidget {
-  const _EventBody({required this.event, required this.uid, required this.selected, required this.onSelect});
+  const _EventBody({required this.event, required this.uid, required this.selected, required this.point, required this.onSelect});
   final EventSkins event;
   final String uid;
   final String? selected;
-  final ValueChanged<String?> onSelect;
+  final int? point;
+  final void Function(String? id, int? point) onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -675,7 +708,7 @@ class _EventBody extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _PlayerChips(ids: chips, uid: uid, name: name, selected: sel, onSelect: onSelect),
+            _PlayerChips(ids: chips, uid: uid, name: name, selected: sel, onSelect: (id) => onSelect(id, null)),
             const SizedBox(height: 14),
             if (sel != null)
               _BigLine(
@@ -704,6 +737,11 @@ class _EventBody extends StatelessWidget {
                 ),
               ),
             ),
+            if (sel != null && point != null && e.eventPoint(point!) != null)
+              _PointCallout(
+                onClose: () => onSelect(sel, null),
+                child: _eventLine(context, e, sel, point!, name),
+              ),
             const SizedBox(height: 8),
             if (sel != null)
               Row(
@@ -743,16 +781,60 @@ class _EventBody extends StatelessWidget {
 class _TapChart extends StatelessWidget {
   const _TapChart({required this.painter, required this.onPick});
   final NetChartPainter painter;
-  final ValueChanged<String?> onPick;
+  final void Function(String? id, int? point) onPick;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, box) => GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapUp: (d) => onPick(painter.idAt(Size(box.maxWidth, box.maxHeight), d.localPosition)),
+          onTapUp: (d) {
+            final hit = painter.idAt(Size(box.maxWidth, box.maxHeight), d.localPosition);
+            onPick(hit.id, hit.point);
+          },
           child: CustomPaint(size: Size(box.maxWidth, box.maxHeight), painter: painter),
         ),
       );
+}
+
+// The hole a tapped dot stands for, shown under the chart with a close button.
+class _PointCallout extends StatelessWidget {
+  const _PointCallout({required this.child, required this.onClose});
+  final Widget child;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.fromLTRB(12, 0, 4, 6),
+      decoration: BoxDecoration(color: rm.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: rm.line)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: child),
+          IconButton(visualDensity: VisualDensity.compact, onPressed: onClose, icon: Icon(Icons.close, size: 18, color: rm.muted)),
+        ],
+      ),
+    );
+  }
+}
+
+// In the whole-event view: which round and hole a dot is, who it belongs to and what the skin paid.
+Widget _eventLine(BuildContext context, EventSkins e, String id, int point, String Function(String id) name) {
+  final rm = context.rm;
+  final p = e.eventPoint(point)!;
+  final delta = e.series[id]![point] - e.series[id]![point - 1];
+  final amount = e.moneyKnown ? money(delta, signed: true) : '+${delta.round()}';
+  return Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Text.rich(
+      TextSpan(children: [
+        TextSpan(text: 'Round ${p.round} \u00B7 hole ${p.hole}\n', style: TextStyle(color: rm.muted, fontSize: 12)),
+        TextSpan(text: '${name(id)} won it, $amount', style: TextStyle(color: rm.text, fontSize: 15, fontWeight: FontWeight.w800)),
+      ]),
+    ),
+  );
 }
 
 class _BigLine extends StatelessWidget {
@@ -786,9 +868,7 @@ class _PlayerChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rm = context.rm;
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+    return ScrollChips(
       children: [
         for (final id in ids) _SelectChip(label: name(id), color: skinsColorOf(id, uid, rm), selected: selected == id, onTap: () => onSelect(id)),
         _SelectChip(label: 'All', color: rm.muted, selected: selected == null, onTap: () => onSelect(null)),
