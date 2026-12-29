@@ -18,6 +18,7 @@ class RmColors extends ThemeExtension<RmColors> {
     required this.match,
     required this.team,
     required this.stableford,
+    required this.sides,
     required this.bogey,
     required this.live,
   });
@@ -35,6 +36,7 @@ class RmColors extends ThemeExtension<RmColors> {
   final Color match;
   final Color team;
   final Color stableford;
+  final Color sides;
   final Color bogey;
   final Color live;
 
@@ -51,12 +53,13 @@ class RmColors extends ThemeExtension<RmColors> {
     match: Color(0xFF8B7CFF),
     team: Color(0xFFFF5C8A),
     stableford: Color(0xFF3DD6F5),
+    sides: Color(0xFFB6E34A),
     bogey: Color(0xFFFF8A4C),
     live: Color(0xFFFF4D4D),
   );
 
   @override
-  RmColors copyWith({Color? bg, Color? surface, Color? raised, Color? line, Color? text, Color? muted, Color? onAccent, Color? score, Color? skins, Color? match, Color? team, Color? stableford, Color? bogey, Color? live}) => RmColors(
+  RmColors copyWith({Color? bg, Color? surface, Color? raised, Color? line, Color? text, Color? muted, Color? onAccent, Color? score, Color? skins, Color? match, Color? team, Color? stableford, Color? sides, Color? bogey, Color? live}) => RmColors(
     bg: bg ?? this.bg,
     surface: surface ?? this.surface,
     raised: raised ?? this.raised,
@@ -69,6 +72,7 @@ class RmColors extends ThemeExtension<RmColors> {
     match: match ?? this.match,
     team: team ?? this.team,
     stableford: stableford ?? this.stableford,
+    sides: sides ?? this.sides,
     bogey: bogey ?? this.bogey,
     live: live ?? this.live,
   );

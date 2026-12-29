@@ -249,3 +249,48 @@ class ScrollChips extends StatelessWidget {
     );
   }
 }
+
+/// A row of equal-width choices (Front / Back / Total, Net / Gross): the picked one is outlined in the accent colour.
+class RmSegments extends StatelessWidget {
+  const RmSegments({super.key, required this.labels, required this.selected, required this.onSelect, this.accent, this.disabled = const {}});
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelect;
+  // The outline colour of the picked choice (amber when not given).
+  final Color? accent;
+  // Choices that cannot be picked right now (drawn dim, taps ignored).
+  final Set<int> disabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Row(
+      children: [
+        for (var i = 0; i < labels.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: i == selected,
+              label: labels[i],
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: disabled.contains(i) ? null : () => onSelect(i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == selected ? rm.raised : rm.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: i == selected ? (accent ?? rm.skins) : rm.line),
+                  ),
+                  child: Text(labels[i], style: TextStyle(color: disabled.contains(i) ? rm.muted.withValues(alpha: 0.4) : (i == selected ? rm.text : rm.muted), fontWeight: i == selected ? FontWeight.w800 : FontWeight.w500)),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

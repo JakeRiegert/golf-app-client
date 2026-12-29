@@ -197,7 +197,7 @@ class _StablefordDetailPageState extends State<StablefordDetailPage> {
       builder: (context, name, raw) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
-          _Segments(
+          RmSegments(
             labels: [for (final v in views) switch (v) { _View.front => nines.length == 2 ? 'Front' : 'Holes', _View.back => 'Back', _View.total => 'Total' }],
             selected: views.indexOf(view),
             onSelect: (i) => setState(() => _view = views[i]),
@@ -256,46 +256,6 @@ class _Panel extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: rm.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: border ?? rm.line)),
       child: child,
-    );
-  }
-}
-
-class _Segments extends StatelessWidget {
-  const _Segments({required this.labels, required this.selected, required this.onSelect});
-  final List<String> labels;
-  final int selected;
-  final ValueChanged<int> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final rm = context.rm;
-    return Row(
-      children: [
-        for (var i = 0; i < labels.length; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: i == selected,
-              label: labels[i],
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onSelect(i),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: i == selected ? rm.raised : rm.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: i == selected ? rm.skins : rm.line),
-                  ),
-                  child: Text(labels[i], style: TextStyle(color: i == selected ? rm.text : rm.muted, fontWeight: i == selected ? FontWeight.w800 : FontWeight.w500)),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }

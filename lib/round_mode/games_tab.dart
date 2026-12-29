@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../best_ball_model.dart' show bestBallOn;
 import '../match_model.dart' show matchEnabled;
 import '../skins_panel.dart' show SkinsPanel;
 import '../stableford_model.dart' show stablefordOn;
+import 'best_ball_card.dart';
 import 'match_game.dart';
 import 'rm_theme.dart';
 import 'team_card.dart';
@@ -30,6 +32,7 @@ class GamesTab extends StatelessWidget {
     final skinsOn = (round['skins'] as Map?)?['enabled'] == true;
     final matchOn = matchEnabled(round);
     final stablefordIsOn = stablefordOn(round);
+    final bestBallIsOn = bestBallOn(round);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
@@ -47,6 +50,7 @@ class GamesTab extends StatelessWidget {
             ),
           ),
         if (stablefordIsOn) StablefordGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
+        if (bestBallIsOn) BestBallGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
         if (matchOn) MatchGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
         StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance.collection('tournaments').doc(tournamentId).snapshots(),
@@ -56,10 +60,10 @@ class GamesTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (teamsOn) TeamPointsGame(tournamentId: tournamentId, roundId: roundId),
-                if (!skinsOn && !matchOn && !stablefordIsOn && !teamsOn)
+                if (!skinsOn && !matchOn && !stablefordIsOn && !bestBallIsOn && !teamsOn)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('No games in this round: no skins, no Stableford, no match play and no team points. The organizer can switch them on from the round setup.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                    child: Text('No games in this round: no skins, no Stableford, no best ball, no match play and no team points. The organizer can switch them on from the round setup.', style: TextStyle(color: rm.muted, fontSize: 12)),
                   ),
               ],
             );
