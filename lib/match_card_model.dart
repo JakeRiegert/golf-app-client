@@ -97,8 +97,23 @@ class MatchSummary {
           middle = 'Halved';
           sub = withPart('');
         case 'unfinished':
-          middle = 'Undecided';
-          sub = withPart('after $thru');
+          // The organizer's call, once made: a split point, the point to whoever led, or dropped. Until then, undecided.
+          switch (active['decision']) {
+            case 'halve':
+              middle = 'Split';
+              leader = null;
+              sub = withPart('after $thru');
+            case 'leader':
+              middle = leader == null ? 'Split' : '$lead UP';
+              sub = withPart('after $thru \u00B7 point to the leader');
+            case 'drop':
+              middle = 'Dropped';
+              leader = null;
+              sub = withPart('after $thru');
+            default:
+              middle = 'Undecided';
+              sub = withPart('after $thru');
+          }
         default:
           middle = 'Not started';
       }

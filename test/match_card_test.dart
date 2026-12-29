@@ -75,6 +75,20 @@ void main() {
       expect(s.middle, 'Undecided');
     });
 
+    test('an unfinished part says what the organizer decided', () {
+      MatchSummary of(Object? decision, List<num> points) =>
+          MatchSummary.from(match([seg('total', 'unfinished', thru: 8, lead: 1, leader: 0, decision: decision, points: points)], played: 8), setup());
+      final split = of('halve', [0.5, 0.5]);
+      expect(split.middle, 'Split');
+      expect(split.sub, 'after 8');
+      expect(split.leader, isNull);
+      final leader = of('leader', [1, 0]);
+      expect(leader.middle, '1 UP');
+      expect(leader.sub, 'after 8 \u00B7 point to the leader');
+      expect(leader.leader, 0);
+      expect(of('drop', [0, 0]).middle, 'Dropped');
+    });
+
     test('a blocked match says it is not scored', () {
       final s = MatchSummary.from(match(const [], blocked: 'noCourse'), setup());
       expect(s.middle, 'Not scored');

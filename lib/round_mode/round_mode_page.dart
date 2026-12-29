@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../slow_load.dart';
 import 'games_tab.dart';
 import 'group_scorecard_tab.dart';
 import 'leaderboard_tab.dart';
@@ -30,8 +31,14 @@ class RoundModePage extends StatefulWidget {
 class _RoundModePageState extends State<RoundModePage> {
   late final DocumentReference<Map<String, dynamic>> _round =
       FirebaseFirestore.instance.collection('tournaments').doc(widget.tournamentId).collection('rounds').doc(widget.roundId);
-  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _roundDoc = _round.snapshots();
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _groups = _round.collection('groups').orderBy('order').snapshots();
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _roundDoc = _round.snapshots();
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _groups = _round.collection('groups').orderBy('order').snapshots();
+
+  // Starts the two streams again, for the loading spinner that has waited too long.
+  void _reload() => setState(() {
+        _roundDoc = _round.snapshots();
+        _groups = _round.collection('groups').orderBy('order').snapshots();
+      });
   // How the SCORECARD tab sends you to a hole on the HOLE tab.
   final HoleJump _jump = HoleJump();
 
@@ -56,7 +63,7 @@ class _RoundModePageState extends State<RoundModePage> {
                 builder: (context, roundSnap) {
                   final round = roundSnap.data?.data();
                   if (roundSnap.hasError) return _Message(back: true, text: '${roundSnap.error}');
-                  if (round == null) return roundSnap.connectionState == ConnectionState.waiting ? const Center(child: CircularProgressIndicator()) : const _Message(back: true, text: 'This round no longer exists.');
+                  if (round == null) return roundSnap.connectionState == ConnectionState.waiting ? SlowLoad(onRetry: _reload) : const _Message(back: true, text: 'This round no longer exists.');
                   return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                     stream: _groups,
                     builder: (context, groupSnap) {

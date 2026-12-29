@@ -23,6 +23,9 @@ Future<void> main() async {
     FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: true,
       webPersistentTabManager: WebPersistentMultipleTabManager(),
+      // Some phone browsers (Safari especially) and networks break the default streaming connection and the page
+      // waits forever. This falls back to plain long polling only when it detects that, and changes nothing otherwise.
+      webExperimentalAutoDetectLongPolling: true,
     );
   }
   if (useEmulators) {

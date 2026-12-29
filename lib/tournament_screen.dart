@@ -8,6 +8,7 @@ import 'rounds_section.dart';
 import 'score_section.dart';
 import 'share_helper.dart';
 import 'skins_plan_panel.dart';
+import 'slow_load.dart';
 import 'spectator_rounds.dart';
 import 'teams_section.dart';
 import 'tournament_overview.dart';
@@ -15,17 +16,45 @@ import 'watch_link.dart';
 
 // One tournament, split into pages (tabs) so a phone shows one thing at a time:
 // Overview (state, invite code, Start/Edit), Teams, Players and Rounds.
-class TournamentScreen extends StatelessWidget {
+class TournamentScreen extends StatefulWidget {
   const TournamentScreen({super.key, required this.tournamentId, required this.uid});
 
   final String tournamentId;
   final String uid;
 
   @override
+  State<TournamentScreen> createState() => _TournamentScreenState();
+}
+
+// Holds the two streams the page waits on, so a spinner that has waited too long can start them again.
+class _TournamentScreenState extends State<TournamentScreen> {
+  DocumentReference<Map<String, dynamic>> get _tournament => FirebaseFirestore.instance.collection('tournaments').doc(widget.tournamentId);
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _doc = _tournament.snapshots();
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _roster = _tournament.collection('players').doc(widget.uid).snapshots();
+
+  void _reload() => setState(() {
+        _doc = _tournament.snapshots();
+        _roster = _tournament.collection('players').doc(widget.uid).snapshots();
+      });
+
+  @override
+  Widget build(BuildContext context) =>
+      _TournamentView(tournamentId: widget.tournamentId, uid: widget.uid, tournamentStream: _doc, rosterStream: _roster, onReload: _reload);
+}
+
+class _TournamentView extends StatelessWidget {
+  const _TournamentView({required this.tournamentId, required this.uid, required this.tournamentStream, required this.rosterStream, required this.onReload});
+
+  final String tournamentId;
+  final String uid;
+  final Stream<DocumentSnapshot<Map<String, dynamic>>> tournamentStream;
+  final Stream<DocumentSnapshot<Map<String, dynamic>>> rosterStream;
+  final VoidCallback onReload;
+
+  @override
   Widget build(BuildContext context) {
-    final tournament = FirebaseFirestore.instance.collection('tournaments').doc(tournamentId);
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: tournament.snapshots(),
+      stream: tournamentStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           // The rules refuse a private tournament to anyone not on its roster, a suspended one to non-admins, and say
@@ -42,17 +71,17 @@ class TournamentScreen extends StatelessWidget {
         if (data == null) {
           return Scaffold(
             appBar: AppBar(),
-            body: const Center(child: CircularProgressIndicator()),
+            body: SlowLoad(onRetry: onReload),
           );
         }
         final isAdmin = data['organizerId'] == uid || data['coAdminId'] == uid;
         final started = data['startedAt'] != null;
         // On the roster or not: someone who is not is watching a public tournament and gets the read-only pages.
         return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: tournament.collection('players').doc(uid).snapshots(),
+          stream: rosterStream,
           builder: (context, roster) {
             if (!isAdmin && !roster.hasData && !roster.hasError) {
-              return Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator()));
+              return Scaffold(appBar: AppBar(), body: SlowLoad(onRetry: onReload));
             }
             final member = isAdmin || (roster.data?.exists ?? false);
             if (!member) return _watching(context, data);
