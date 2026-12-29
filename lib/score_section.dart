@@ -17,6 +17,7 @@ import 'rounds_section.dart' show playerNameOf;
 import 'scoring_helpers.dart';
 import 'side_score_model.dart';
 import 'side_score_panel.dart';
+import 'slow_load.dart';
 
 // The Score page of a tournament (debug harness, throwaway UI): pick a round and a group, step through the
 // holes, save each player's score or a pickup, and watch the live scoreboard. A save is a small write to the
@@ -129,13 +130,20 @@ class _RoundScoring extends StatefulWidget {
 class _RoundScoringState extends State<_RoundScoring> {
   late final DocumentReference<Map<String, dynamic>> _round =
       FirebaseFirestore.instance.collection('tournaments').doc(widget.tournamentId).collection('rounds').doc(widget.roundId);
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _groups = _round.collection('groups').orderBy('order').snapshots();
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _scores = _round.collection('scores').snapshots();
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _groups = _round.collection('groups').orderBy('order').snapshots();
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _scores = _round.collection('scores').snapshots();
   // Only my own submissions can be read (the rule), which is all this screen needs: the status of what I sent.
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _mine = _round
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _mine = _round
       .collection('submissions')
       .where('enteredBy', isEqualTo: widget.uid)
       .snapshots(includeMetadataChanges: true);
+
+  // Starts the three streams again, for a loading spinner that has waited too long.
+  void _reload() => setState(() {
+        _groups = _round.collection('groups').orderBy('order').snapshots();
+        _scores = _round.collection('scores').snapshots();
+        _mine = _round.collection('submissions').where('enteredBy', isEqualTo: widget.uid).snapshots(includeMetadataChanges: true);
+      });
 
   String? _groupId;
   int? _hole;
@@ -269,7 +277,7 @@ class _RoundScoringState extends State<_RoundScoring> {
         if (groupSnap.hasError) return Text('${groupSnap.error}', style: TextStyle(color: theme.colorScheme.error));
         final groups = groupSnap.data?.docs ?? [];
         if (groupSnap.connectionState == ConnectionState.waiting) {
-          return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+          return SlowLoad(onRetry: _reload);
         }
         if (groups.isEmpty) {
           return const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('This round has no groups yet. Set them on the Rounds tab.'));
