@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../match_model.dart' show pointsText;
 import '../team_model.dart';
-import '../team_panel.dart' show RoundTeamsBoard;
 import 'blocks.dart';
 import 'rm_theme.dart';
+import 'team_round_detail.dart';
 
 // A round's team points as a folded card: two teams get the three-score row (the day's points each side, the state in grey
 // between), three or more get a bar per team. Tapping opens the full board of how the points came about.
@@ -20,9 +20,12 @@ Color teamColorAt(TeamRow row, int index, RmColors rm) {
 Color _readable(Color c) => Color.lerp(c, Colors.white, 0.4)!;
 
 class TeamPointsGame extends StatelessWidget {
-  const TeamPointsGame({super.key, required this.tournamentId, required this.roundId});
+  const TeamPointsGame({super.key, required this.tournamentId, required this.roundId, required this.uid, required this.isAdmin, required this.spectator});
   final String tournamentId;
   final String roundId;
+  final String uid;
+  final bool isAdmin;
+  final bool spectator;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +46,7 @@ class TeamPointsGame extends StatelessWidget {
             num pts(TeamRow r, String key) => ((totals[r.teamId] as Map?)?[key] as num?) ?? 0;
             final rows = board.rows;
             final status = ended ? 'FINAL' : 'LIVE';
-            final detail = Theme(data: roundModeTheme(), child: _TeamDetailPage(tournamentId: tournamentId, roundId: roundId));
+            final detail = Theme(data: roundModeTheme(), child: TeamRoundDetailPage(tournamentId: tournamentId, roundId: roundId, uid: uid, isAdmin: isAdmin, spectator: spectator));
             return RmGameCard(
               color: rm.team,
               title: 'TEAM POINTS',
@@ -81,7 +84,7 @@ class _TwoTeams extends StatelessWidget {
       rightName: b.name,
       rightScore: pointsText(pb),
       middle: ended ? 'Final' : 'Today',
-      middleSub: moving ? 'heading for ${pointsText(ja)}\u2013${pointsText(jb)}' : null,
+      middleSub: moving ? 'projected ${pointsText(ja)}\u2013${pointsText(jb)}' : null,
       leftColor: pa > pb ? _readable(teamColorAt(a, 0, rm)) : null,
       rightColor: pb > pa ? _readable(teamColorAt(b, 1, rm)) : null,
     );
@@ -105,22 +108,6 @@ class _ManyTeams extends StatelessWidget {
         for (var i = 0; i < rows.length; i++)
           BarRow(label: rows[i].name, value: pointsText(points(rows[i])), fraction: (ended ? points(rows[i]) : projected(rows[i])) / most, color: teamColorAt(rows[i], i, rm)),
       ],
-    );
-  }
-}
-
-class _TeamDetailPage extends StatelessWidget {
-  const _TeamDetailPage({required this.tournamentId, required this.roundId});
-  final String tournamentId;
-  final String roundId;
-
-  @override
-  Widget build(BuildContext context) {
-    final rm = context.rm;
-    return Scaffold(
-      backgroundColor: rm.bg,
-      appBar: AppBar(backgroundColor: rm.bg, foregroundColor: rm.text, elevation: 0, title: const Text('TEAM POINTS', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 1))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [RoundTeamsBoard(tournamentId: tournamentId, roundId: roundId)]),
     );
   }
 }

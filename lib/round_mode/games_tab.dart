@@ -59,7 +59,7 @@ class GamesTab extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (teamsOn) TeamPointsGame(tournamentId: tournamentId, roundId: roundId),
+                if (teamsOn) TeamPointsGame(tournamentId: tournamentId, roundId: roundId, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
                 if (!skinsOn && !matchOn && !stablefordIsOn && !bestBallIsOn && !teamsOn)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
