@@ -44,6 +44,12 @@ void main() {
     expect(CupView.from(doc(rounds: [day(1, 'scheduled')])).status, 'NOT STARTED');
   });
 
+  test('an ended round awaiting the final say counts as played', () {
+    final v = CupView.from(doc(rounds: [day(1, 'pending_review'), day(2, 'live')]));
+    expect(v.days.map((d) => d.stage), [DayStage.done, DayStage.live]);
+    expect(CupView.from(doc(rounds: [day(1, 'finalized'), day(2, 'pending_review')])).status, 'FINAL');
+  });
+
   test('clinch is more than half the pool, two teams only', () {
     expect(CupView.from(doc()).clinch, 6.5);
     expect(CupView.from(doc(pool: 11)).clinch, 6);

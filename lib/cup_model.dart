@@ -130,7 +130,8 @@ class CupView {
         roundId: '${r['roundId']}',
         number: r['number'] is num ? (r['number'] as num).toInt() : i + 1,
         name: r['name'] as String?,
-        stage: status == 'finalized' ? DayStage.done : (status == 'scheduled' ? DayStage.toPlay : DayStage.live),
+        // A round that has ended (waiting for the organizer's final say or finalized) is played; only a round in progress is live.
+        stage: status == 'finalized' || status == 'pending_review' ? DayStage.done : (status == 'scheduled' ? DayStage.toPlay : DayStage.live),
         source: '${r['source']}',
         pool: r['pool'] is num ? r['pool'] as num : null,
         totals: {
