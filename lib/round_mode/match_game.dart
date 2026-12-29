@@ -47,7 +47,7 @@ class MatchGame extends StatelessWidget {
           status: summaries.isEmpty ? null : (summaries.any((s) => s.live) ? 'LIVE' : 'DONE'),
           onTap: open,
           child: summaries.isEmpty
-              ? Text(snap.connectionState == ConnectionState.waiting ? '' : 'No matches yet. They show here once the round starts.', style: TextStyle(color: rm.muted, fontSize: 12))
+              ? Text(snap.connectionState == ConnectionState.waiting ? '' : 'No matches yet.', style: TextStyle(color: rm.muted, fontSize: 12))
               : WithNames(
                   ids: ids,
                   uid: uid,

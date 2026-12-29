@@ -71,28 +71,31 @@ class CupView {
   }
 
   /// The one line under the bar: what the leader needs, or how the cup ended.
+  /// The team in front, or null while level.
+  String? get frontTeamId {
+    if (leaderTeamId != null) return leaderTeamId;
+    if (teams.isEmpty) return null;
+    final top = teams.map((t) => t.points).reduce((a, b) => a > b ? a : b);
+    final leaders = teams.where((t) => t.points == top).toList();
+    return leaders.length == 1 ? leaders.single.teamId : null;
+  }
+
   String? get headline {
     if (teams.isEmpty) return null;
-    final leader = teamById(leaderTeamId) ?? teams.first;
+    final leader = teamById(leaderTeamId);
     switch (state) {
       case CupState.won:
-        return '${leader.name} win the cup';
+        return leader == null ? null : '${leader.name} wins';
       case CupState.tied:
-        return 'Cup tied';
+        return 'All square';
       case CupState.dormant:
-        return '${leader.name} dormie';
+        return 'Dormy';
       case CupState.open:
         break;
     }
     final top = teams.map((t) => t.points).reduce((a, b) => a > b ? a : b);
     final leaders = teams.where((t) => t.points == top).toList();
-    if (top == 0) return clinch == null ? null : 'First to ${pointsText(clinch!)}';
-    if (leaders.length > 1) return 'Level';
-    final first = leaders.single;
-    final need = clinch;
-    if (need != null) return '${first.name} need ${pointsText(need - first.points)} more';
-    final second = teams.where((t) => t.teamId != first.teamId).map((t) => t.points).reduce((a, b) => a > b ? a : b);
-    return '${first.name} lead by ${pointsText(first.points - second)}';
+    return leaders.length == 1 ? '${leaders.single.name} leads' : 'All square';
   }
 
   /// "12 points in the cup \u00B7 6\u00BD clinches"; null until the pool is known.

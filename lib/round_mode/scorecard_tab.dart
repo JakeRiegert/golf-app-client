@@ -218,7 +218,7 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
     }
     if (last == null) return null;
     final d = last.data();
-    if (last.metadata.hasPendingWrites) return (text: 'Not sent yet. It will go when you have signal.', bad: false);
+    if (last.metadata.hasPendingWrites) return (text: 'Not sent yet. Waiting for signal.', bad: false);
     if (d['outcome'] == null) return (text: 'Sending...', bad: false);
     if (d['outcome'] == 'rejected') {
       final newerSaved = saved != null && saved.clientTime > ((d['clientTime'] as num?) ?? 0).toInt();
@@ -237,14 +237,14 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
     if (sideFormatOn(widget.round)) {
       return _Notice(
         title: 'Scramble and alternate shot',
-        text: 'Entering a side\'s score is not in round mode yet. Use the Score tab for this round; the leaderboard and games here still work.',
+        text: 'Side scores are not in round mode yet. Use the Score tab.',
       );
     }
     final groups = widget.groups;
     final mine = groups.where((g) => (g.data()['playerIds'] as List).contains(widget.uid)).firstOrNull;
     final group = groups.where((g) => g.id == _groupId).firstOrNull ?? mine ?? (widget.isAdmin ? groups.firstOrNull : null);
     if (group == null) {
-      return const _Notice(title: 'Not in a group', text: 'You are not in a group for this round, so there is no scorecard for you. The leaderboard shows everyone.');
+      return const _Notice(title: 'Not in a group', text: 'You are not in a group this round.');
     }
     final groupIds = List<String>.from(group.data()['playerIds'] as List);
     final holes = _holes;
@@ -304,7 +304,7 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                       if (widget.round['status'] == 'finalized')
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
-                          child: Text('This round has ended. Only the organizer can change scores now.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                          child: Text('Round ended. Only the organizer can edit.', style: TextStyle(color: rm.muted, fontSize: 12)),
                         ),
                     ],
                   ),
@@ -466,7 +466,7 @@ class _HoleInfo extends StatelessWidget {
       children: [
         Text('HOLE $hole${strokeIndex == null ? '' : ' · STROKE INDEX $strokeIndex'}', style: TextStyle(color: rm.muted, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
         Text('Par $par${yards == null ? '' : ' · $yards yds'}', style: TextStyle(color: rm.text, fontSize: 24, fontWeight: FontWeight.w800)),
-        if (noCourse) Text('No course yet, so par is assumed to be 4.', textAlign: TextAlign.center, style: TextStyle(color: rm.muted, fontSize: 11)),
+        if (noCourse) Text('No course yet. Par 4 assumed.', textAlign: TextAlign.center, style: TextStyle(color: rm.muted, fontSize: 11)),
       ],
     );
   }

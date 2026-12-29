@@ -46,7 +46,7 @@ class StablefordGame extends StatelessWidget {
           status: summary.isEmpty ? null : (summary.ended ? 'FINAL' : 'THRU ${summary.thru}'),
           onTap: summary.isEmpty ? null : open,
           child: summary.isEmpty
-              ? Text(snap.connectionState == ConnectionState.waiting ? '' : 'No points yet. They show here once the first scores are in.', style: TextStyle(color: rm.muted, fontSize: 12))
+              ? Text(snap.connectionState == ConnectionState.waiting ? '' : 'No points yet.', style: TextStyle(color: rm.muted, fontSize: 12))
               : _Body(summary: summary, uid: uid, addsHandicap: setup.addHandicap),
         );
       },
@@ -206,7 +206,7 @@ class _StablefordDetailPageState extends State<StablefordDetailPage> {
           if (view == _View.total)
             _TotalTable(entries: entries, sheets: sheets, setup: setup, name: name, uid: widget.uid, picked: picked, onPick: (id) => setState(() => _picked = id))
           else if (!canSeeHoles)
-            _Panel(child: Text('The hole by hole points are not available here. The totals are on the Total tab.', style: TextStyle(color: rm.muted)))
+            _Panel(child: Text('No hole by hole points here.', style: TextStyle(color: rm.muted)))
           else
             _PointsGrid(
               sheets: sheets,
@@ -324,8 +324,6 @@ class _TotalTable extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (setup.addHandicap)
-                Padding(padding: const EdgeInsets.only(top: 8), child: Text('Handicap is added to the points for the total, so the order can change as players finish.', style: TextStyle(color: rm.muted, fontSize: 12))),
             ],
           );
         },
@@ -408,7 +406,7 @@ class _PointsGrid extends StatelessWidget {
                   Text('dim = no points', style: TextStyle(color: rm.muted, fontSize: 11)),
                   Text('dashed = pickup', style: TextStyle(color: rm.muted, fontSize: 11)),
                   if (hasYards && tee != null) Text('yards: $tee tees', style: TextStyle(color: rm.muted, fontSize: 11)),
-                  if (tableW > box.maxWidth) Text('swipe the table for the rest of the holes \u2192', style: TextStyle(color: rm.muted, fontSize: 11, fontStyle: FontStyle.italic)),
+                  if (tableW > box.maxWidth) Text('swipe \u2192', style: TextStyle(color: rm.muted, fontSize: 11, fontStyle: FontStyle.italic)),
                 ],
               ),
             ],

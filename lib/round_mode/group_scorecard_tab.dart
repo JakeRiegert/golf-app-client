@@ -81,12 +81,12 @@ class _GroupScorecardTabState extends State<GroupScorecardTab> {
   Widget build(BuildContext context) {
     final rm = context.rm;
     if (sideFormatOn(widget.round)) {
-      return const _Quiet(text: 'The group scorecard for scramble and alternate shot rounds is not in round mode yet. The leaderboard shows the sides.');
+      return const _Quiet(text: 'No group scorecard for this format yet.');
     }
     final groups = widget.groups;
     final mine = groups.where((g) => (g.data()['playerIds'] as List).contains(widget.uid)).firstOrNull;
     final group = groups.where((g) => g.id == _groupId).firstOrNull ?? mine ?? (widget.isAdmin ? groups.firstOrNull : null);
-    if (group == null) return const _Quiet(text: 'You are not in a group for this round. The leaderboard shows everyone.');
+    if (group == null) return const _Quiet(text: 'You are not in a group this round.');
     final ids = List<String>.from(group.data()['playerIds'] as List);
     final holes = holesOfRound(_firstHole, _holesPlanned, _skipped);
     final chunks = splitNines(holes);
@@ -129,10 +129,9 @@ class _GroupScorecardTabState extends State<GroupScorecardTab> {
                   const SizedBox(height: 14),
                 ],
                 if (ids.any((id) => (latest[id] ?? const {}).values.any((r) => r.isPickup))) ...[const PickupLegend(), const SizedBox(height: 8)],
-                Text('Tap a score to change it on that hole.', style: TextStyle(color: rm.muted, fontSize: 12)),
                 if (widget.round['status'] == 'live' && ids.contains(widget.uid)) ...[
                   const SizedBox(height: 18),
-                  Text('Done, or stopping early? Let the organizer know your group\'s card is in.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                  Text('Done? Let the organizer know.', style: TextStyle(color: rm.muted, fontSize: 12)),
                   const SizedBox(height: 8),
                   Align(alignment: Alignment.centerLeft, child: FinishCardButton(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: group.id, label: 'Hand card to organizer')),
                 ],
@@ -371,7 +370,7 @@ class PickupLegend extends StatelessWidget {
       children: [
         const PickupBadge(size: 16),
         const SizedBox(width: 8),
-        Expanded(child: Text('Picked up: counts as the number shown, but was not holed out', style: TextStyle(color: rm.muted, fontSize: 12))),
+        Expanded(child: Text('Pickup: not holed out', style: TextStyle(color: rm.muted, fontSize: 12))),
       ],
     );
   }

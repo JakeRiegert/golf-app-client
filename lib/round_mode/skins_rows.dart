@@ -137,7 +137,7 @@ class SkinHoleRow extends StatelessWidget {
         ),
         const SizedBox(height: 3),
         Text.rich(TextSpan(children: spans), style: TextStyle(color: rm.muted, fontSize: 12, height: 1.3)),
-        if (v.carries) Text(v.nextHole == null ? 'The skin rides on, but there is no hole left, so it is lost.' : 'The skin rides on to hole ${v.nextHole}.', style: TextStyle(color: _gold.withValues(alpha: 0.9), fontSize: 12)),
+        if (v.carries) Text(v.nextHole == null ? 'Carried past the last hole: lost.' : 'Carries to hole ${v.nextHole}.', style: TextStyle(color: _gold.withValues(alpha: 0.9), fontSize: 12)),
       ],
     );
   }
@@ -149,7 +149,7 @@ class SkinHoleRow extends StatelessWidget {
       children: [
         Text('No skin', style: TextStyle(color: rm.muted, fontSize: 15, fontWeight: FontWeight.w800)),
         const SizedBox(height: 3),
-        Text(v.cutShort ? 'Not played by everyone, so it does not count.' : (v.carries ? 'Nobody could win it. It carries on.' : 'Nobody could win it.'), style: TextStyle(color: rm.muted, fontSize: 12)),
+        Text(v.cutShort ? 'Not played by everyone.' : (v.carries ? 'Nobody could win it. It carries on.' : 'Nobody could win it.'), style: TextStyle(color: rm.muted, fontSize: 12)),
       ],
     );
   }

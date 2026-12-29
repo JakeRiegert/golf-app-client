@@ -158,9 +158,9 @@ class MatchDetailCard extends StatelessWidget {
           const SizedBox(height: 8),
           MatchScoreRow(summary: s, uid: uid, name: name, big: true),
           if (s.blocked == 'mixedTables')
-            _note(rm, "Not scored: these players play different hole rankings (men's and women's). Match play does not compare those yet.")
+            _note(rm, 'Not scored: different hole rankings.')
           else if (s.blocked == 'noCourse')
-            _note(rm, 'Not scored: the round has no course yet.'),
+            _note(rm, 'Not scored: no course yet.'),
           if (s.holes.isNotEmpty) ...[
             const SizedBox(height: 14),
             for (final nine in nines) ...[

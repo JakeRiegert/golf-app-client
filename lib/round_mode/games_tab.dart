@@ -65,7 +65,7 @@ class GamesTab extends StatelessWidget {
                 if (!skinsOn && !matchOn && !stablefordIsOn && !bestBallIsOn && !teamsOn)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('No games in this round: no skins, no Stableford, no best ball, no match play and no team points. The organizer can switch them on from the round setup.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                    child: Text('No games in this round.', style: TextStyle(color: rm.muted, fontSize: 12)),
                   ),
               ],
             );

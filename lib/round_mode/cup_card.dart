@@ -48,8 +48,8 @@ class CupCard extends StatelessWidget {
     final rm = context.rm;
     final teams = view.teams;
     final headline = view.headline;
-    final leaderIndex = teams.indexWhere((t) => t.teamId == view.leaderTeamId);
-    final headlineColor = view.state == CupState.open || leaderIndex < 0 ? rm.text : _readable(teamColorAt(_rowOf(teams[leaderIndex]), leaderIndex, rm));
+    final leaderIndex = teams.indexWhere((t) => t.teamId == view.frontTeamId);
+    final headlineColor = leaderIndex < 0 ? rm.text : _readable(teamColorAt(_rowOf(teams[leaderIndex]), leaderIndex, rm));
     return RmGameCard(
       color: rm.team,
       title: 'THE CUP',

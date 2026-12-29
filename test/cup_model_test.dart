@@ -57,30 +57,30 @@ void main() {
     expect(CupView.from(doc()).poolLine, '12 points in the cup \u00B7 6\u00BD clinches');
   });
 
-  test('headline says what the leader needs, or how it ended', () {
-    expect(CupView.from(doc()).headline, 'Pine need 1 more');
-    expect(CupView.from(doc(state: 'dormant', leader: 'a')).headline, 'Pine dormie');
-    expect(CupView.from(doc(state: 'won', leader: 'a')).headline, 'Pine win the cup');
-    expect(CupView.from(doc(state: 'tied')).headline, 'Cup tied');
+  test('headline is one short line', () {
+    expect(CupView.from(doc()).headline, 'Pine leads');
+    expect(CupView.from(doc(state: 'dormant', leader: 'a')).headline, 'Dormy');
+    expect(CupView.from(doc(state: 'won', leader: 'a')).headline, 'Pine wins');
+    expect(CupView.from(doc(state: 'tied')).headline, 'All square');
     final level = CupView.from(doc(teams: [
       {'teamId': 'a', 'name': 'Pine', 'points': 2},
       {'teamId': 'b', 'name': 'Straw', 'points': 2},
     ]));
-    expect(level.headline, 'Level');
-    final start = CupView.from(doc(teams: [
-      {'teamId': 'a', 'name': 'Pine', 'points': 0},
-      {'teamId': 'b', 'name': 'Straw', 'points': 0},
+    expect(level.headline, 'All square');
+    final straw = CupView.from(doc(teams: [
+      {'teamId': 'a', 'name': 'Pine', 'points': 1},
+      {'teamId': 'b', 'name': 'Straw', 'points': 2},
     ]));
-    expect(start.headline, 'First to 6\u00BD');
+    expect(straw.headline, 'Straw leads');
   });
 
-  test('three teams: lead by, no clinch', () {
+  test('three teams: the one in front leads', () {
     final v = CupView.from(doc(teams: [
       {'teamId': 'a', 'name': 'A', 'points': 4},
       {'teamId': 'b', 'name': 'B', 'points': 3},
       {'teamId': 'c', 'name': 'C', 'points': 1},
     ]));
-    expect(v.headline, 'A lead by 1');
+    expect(v.headline, 'A leads');
   });
 
   test('a pool still unknown gives no clinch line', () {

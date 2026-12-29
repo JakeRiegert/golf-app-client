@@ -506,7 +506,7 @@ class _SkinsDetailPageState extends State<SkinsDetailPage> {
                 if (snap.hasError) return Text('Could not load the other rounds: ${snap.error}', style: TextStyle(color: rm.muted));
                 final rounds = snap.data;
                 if (rounds == null) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-                if (rounds.isEmpty) return Text('No round of this event has skins results yet.', style: TextStyle(color: rm.muted));
+                if (rounds.isEmpty) return Text('No skins yet.', style: TextStyle(color: rm.muted));
                 return _EventBody(event: EventSkins.from(rounds), uid: widget.uid, selected: _selected, point: _point, onSelect: (id, point) => setState(() {
                   _selected = id;
                   _point = point;
@@ -640,7 +640,7 @@ class _RoundBody extends StatelessWidget {
             if (t.hasOpenHoles && !t.isFinal)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('Dashed stretches are holes still waiting on scores. A skin is worth the pot divided by the skins won, so the dollars can move until the round ends.', style: TextStyle(color: rm.muted, fontSize: 11, height: 1.3)),
+                child: Text('Dashed: waiting on scores.', style: TextStyle(color: rm.muted, fontSize: 11, height: 1.3)),
               ),
             const SizedBox(height: 8),
             AspectRatio(
@@ -656,7 +656,7 @@ class _RoundBody extends StatelessWidget {
                 onClose: () => onSelect(sel, null),
               )
             else if (t.holes.any((h) => h.won))
-              Padding(padding: const EdgeInsets.only(top: 4), child: Text('Tap a dot to see the score that won the hole.', style: TextStyle(color: rm.muted, fontSize: 11))),
+              const SizedBox.shrink(),
             if (others.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -766,8 +766,8 @@ class _EventBody extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               e.moneyKnown
-                  ? 'Gold rings are where an entry is paid: the line drops at hole 1 of each round unless that hole is won.${open ? ' Dashed stretches are holes still waiting on scores.' : ''} Skins only for now; match money, group skins and the team pot are on the money board.'
-                  : 'Skins won across the event.${open ? ' Dashed stretches are holes still waiting on scores.' : ''}',
+                  ? 'Gold rings: where an entry is paid.${open ? ' Dashed: waiting on scores.' : ''}'
+                  : 'Skins won across the event.${open ? ' Dashed: waiting on scores.' : ''}',
               style: TextStyle(color: rm.muted, fontSize: 11, height: 1.3),
             ),
           ],

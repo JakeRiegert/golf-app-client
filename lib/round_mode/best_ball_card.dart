@@ -91,7 +91,7 @@ class BestBallGame extends StatelessWidget {
               _Pills(setup: setup, net: net),
               const SizedBox(height: 10),
               if (ordered.isEmpty)
-                Text(entries.isEmpty ? 'No sides yet. The organizer sets them on each group.' : 'No holes finished by every player on a side yet.', style: TextStyle(color: rm.muted, fontSize: 12))
+                Text(entries.isEmpty ? 'No sides yet.' : 'No holes yet.', style: TextStyle(color: rm.muted, fontSize: 12))
               else
                 _CardBody(ordered: ordered, net: net, uid: uid, tournamentId: tournamentId, roundId: roundId),
             ],
@@ -290,7 +290,7 @@ class _BestBallListPageState extends State<BestBallListPage> {
                         ),
                       ),
                     if (entries.isEmpty)
-                      Text('No sides yet. The organizer sets them on each group.', style: TextStyle(color: rm.muted))
+                      Text('No sides yet.', style: TextStyle(color: rm.muted))
                     else
                       for (final e in shown)
                         _BoardRow(
@@ -647,9 +647,8 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     final rm = context.rm;
     final lines = <String>[
-      'Solid = the ball that counted (both when tied). Dashed * = pickup. ... = waiting for a score.',
-      if (net) 'Net: ${setup.allowancePercent}% of each handicap. Strokes received on the round: ${side.playerIds.map((id) => '${shortName(name(id))} ${playing[id] ?? 0}').join(' \u00B7 ')}.' else 'Gross: the scores as played.',
-      if (course.hasYards && course.tee != null) 'Yardage: ${course.tee} tees.',
+      if (net) 'Net ${setup.allowancePercent}% \u00B7 strokes ${side.playerIds.map((id) => '${shortName(name(id))} ${playing[id] ?? 0}').join(' \u00B7 ')}',
+      if (course.hasYards && course.tee != null) '${course.tee} tees',
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
