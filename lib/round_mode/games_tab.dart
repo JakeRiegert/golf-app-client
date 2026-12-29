@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 
 import '../match_model.dart' show matchEnabled;
 import '../skins_panel.dart' show SkinsPanel;
+import '../stableford_model.dart' show stablefordOn;
 import 'match_game.dart';
 import 'rm_theme.dart';
 import 'team_card.dart';
 import 'skins_card.dart' show SkinsGame;
+import 'stableford_card.dart';
 
 // The Games tab: every game this round plays, each in its own colour (skins amber, match play violet, team points
 // pink). The boards inside are the existing ones, themed dark, until each gets its own design.
@@ -27,6 +29,7 @@ class GamesTab extends StatelessWidget {
     final rm = context.rm;
     final skinsOn = (round['skins'] as Map?)?['enabled'] == true;
     final matchOn = matchEnabled(round);
+    final stablefordIsOn = stablefordOn(round);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
@@ -43,6 +46,7 @@ class GamesTab extends StatelessWidget {
               child: SkinsPanel(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, canEdit: false, spectator: !inRound && !isAdmin),
             ),
           ),
+        if (stablefordIsOn) StablefordGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
         if (matchOn) MatchGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
         StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance.collection('tournaments').doc(tournamentId).snapshots(),
@@ -52,10 +56,10 @@ class GamesTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (teamsOn) TeamPointsGame(tournamentId: tournamentId, roundId: roundId),
-                if (!skinsOn && !matchOn && !teamsOn)
+                if (!skinsOn && !matchOn && !stablefordIsOn && !teamsOn)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('No games in this round: no skins, no match play and no team points. The organizer can switch them on from the round setup.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                    child: Text('No games in this round: no skins, no Stableford, no match play and no team points. The organizer can switch them on from the round setup.', style: TextStyle(color: rm.muted, fontSize: 12)),
                   ),
               ],
             );
