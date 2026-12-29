@@ -166,3 +166,13 @@ String pairText(num a, num b) => '${pointsText(a)} \u2013 ${pointsText(b)}';
 String daySource(CupDay d) => d.source == 'match' ? 'Matches' : 'By score';
 
 String dollarsText(int cents) => cents % 100 == 0 ? '\$${cents ~/ 100}' : '\$${(cents / 100).toStringAsFixed(2)}';
+
+/// The word on the team pot: FINAL once every round is finalized; TIEBREAK while a level finish waits for the organizer's
+/// pick; CLINCHED when the cup is won and the pot is winner takes all (a lower place can still move, so a split pot never
+/// clinches); otherwise LIVE.
+String potStatus({required bool isFinal, required bool pending, required bool cupWon, required int places}) {
+  if (isFinal) return 'FINAL';
+  if (pending) return 'TIEBREAK';
+  if (cupWon && places <= 1) return 'CLINCHED';
+  return 'LIVE';
+}

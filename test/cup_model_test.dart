@@ -21,6 +21,7 @@ Map<String, dynamic> doc({String state = 'open', String? leader, num? pool = 12,
 Map<String, dynamic> day(int n, String status) => {'roundId': 'r$n', 'number': n, 'status': status, 'source': 'match', 'pool': status == 'scheduled' ? null : 4, 'totals': {}};
 
 void main() {
+  potTests();
   test('off when the competition is off or missing', () {
     expect(CupView.from(null).enabled, isFalse);
     expect(CupView.from({'enabled': false}).enabled, isFalse);
@@ -99,5 +100,15 @@ void main() {
     expect(pairText(5.5, 2.5), '5\u00BD \u2013 2\u00BD');
     expect(dollarsText(16000), '\$160');
     expect(dollarsText(1250), '\$12.50');
+  });
+}
+
+void potTests() {
+  test('pot status words', () {
+    expect(potStatus(isFinal: true, pending: false, cupWon: true, places: 1), 'FINAL');
+    expect(potStatus(isFinal: false, pending: true, cupWon: false, places: 1), 'TIEBREAK');
+    expect(potStatus(isFinal: false, pending: false, cupWon: true, places: 1), 'CLINCHED');
+    expect(potStatus(isFinal: false, pending: false, cupWon: true, places: 2), 'LIVE');
+    expect(potStatus(isFinal: false, pending: false, cupWon: false, places: 1), 'LIVE');
   });
 }

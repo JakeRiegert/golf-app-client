@@ -184,6 +184,7 @@ class _PotFooter extends StatelessWidget {
         final pot = snap.hasError ? null : potViewOf(snap.data?.data());
         if (pot == null || pot.potCents <= 0) return const SizedBox.shrink();
         final names = {for (final t in view.teams) t.teamId: t.name};
+        final word = potStatus(isFinal: pot.isFinal, pending: pot.pending, cupWon: view.state == CupState.won, places: pot.places.length);
         final lines = pot.returned ? ['Entries back'] : potShareLines(pot, names);
         return Container(
           margin: const EdgeInsets.only(top: 8),
@@ -194,7 +195,7 @@ class _PotFooter extends StatelessWidget {
             children: [
               Row(children: [
                 Expanded(child: Text('TEAM POT', style: TextStyle(color: rm.team, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.5))),
-                Text(pot.isFinal ? 'FINAL' : 'LIVE', style: TextStyle(color: pot.isFinal ? rm.muted : rm.live, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                Text(word, style: TextStyle(color: word == 'LIVE' ? rm.live : (word == 'CLINCHED' ? rm.score : rm.muted), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
               ]),
               const SizedBox(height: 6),
               Text(dollarsText(pot.potCents), style: TextStyle(color: rm.text, fontSize: 28, fontWeight: FontWeight.w800)),
