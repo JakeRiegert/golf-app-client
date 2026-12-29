@@ -116,8 +116,9 @@ enum _View { front, back, total }
 class _StablefordDetailPageState extends State<StablefordDetailPage> {
   _View _view = _View.total;
   String? _picked;
-  // Net (the server's total, handicap in) or gross (the points from the holes). Net is first when the round has one.
-  bool _net = true;
+  // Net (the server's total, handicap in) or gross (the points from the holes). The round's setting decides which opens: a
+  // round that adds the handicap is ranked on the net total, so it opens on net.
+  late bool _net = stablefordSetupOf(widget.round)?.addHandicap ?? true;
 
   late final DocumentReference<Map<String, dynamic>> _ref = FirebaseFirestore.instance.collection('tournaments').doc(widget.tournamentId).collection('rounds').doc(widget.roundId);
 
@@ -203,12 +204,37 @@ class _StablefordDetailPageState extends State<StablefordDetailPage> {
             onSelect: (i) => setState(() => _view = views[i]),
           ),
           const SizedBox(height: 12),
-          if (view == _View.total && stablefordHasNet(setup)) ...[
-            RmSegments(labels: const ['Net', 'Gross'], selected: _net ? 0 : 1, onSelect: (i) => setState(() => _net = i == 0)),
-            const SizedBox(height: 12),
-          ],
           if (view == _View.total)
-            _TotalTable(entries: entries, sheets: sheets, setup: setup, net: _net, name: name, uid: widget.uid, picked: picked, onPick: (id) => setState(() => _picked = id))
+            _TotalTable(entries: entries, sheets: sheets, setup: setup, net: _net, name: name, uid: widget.uid, picked: picked, onPick: (id) => setState(() => _picked = id)),
+          if (view == _View.total && stablefordHasNet(setup))
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Gross', style: TextStyle(color: _net ? rm.muted : rm.text, fontSize: 12, fontWeight: FontWeight.w700)),
+                    Transform.scale(
+                      scale: 0.75,
+                      child: Switch(
+                        key: const ValueKey('net-switch'),
+                        value: _net,
+                        onChanged: (v) => setState(() => _net = v),
+                        activeThumbColor: rm.onAccent,
+                        activeTrackColor: rm.score,
+                        inactiveThumbColor: rm.text,
+                        inactiveTrackColor: rm.raised,
+                        trackOutlineColor: WidgetStatePropertyAll(rm.line),
+                      ),
+                    ),
+                    Text('Net', style: TextStyle(color: _net ? rm.text : rm.muted, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ),
+          if (view == _View.total)
+            const SizedBox.shrink()
           else if (!canSeeHoles)
             _Panel(child: Text('No hole by hole points here.', style: TextStyle(color: rm.muted)))
           else
