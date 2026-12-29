@@ -206,7 +206,8 @@ class WithNames extends StatelessWidget {
     return FutureBuilder<List<String>>(
       future: Future.wait([for (final id in list) playerNameOf(id)]),
       builder: (context, snap) {
-        final names = snap.data;
+        // A result for an earlier, shorter list of ids can still be held while the new one loads: ignore it.
+        final names = snap.data != null && snap.data!.length == list.length ? snap.data : null;
         final byId = {for (var i = 0; i < list.length; i++) list[i]: names == null ? '...' : names[i]};
         String raw(String id) => byId[id] ?? '...';
         String shown(String id) => id == uid ? 'You' : raw(id);

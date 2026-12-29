@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../best_ball_model.dart' show bestBallOn;
 import '../match_model.dart' show matchEnabled;
+import '../side_score_model.dart' show sideFormatOn;
 import '../skins_panel.dart' show SkinsPanel;
 import '../stableford_model.dart' show stablefordOn;
 import 'best_ball_card.dart';
@@ -10,6 +11,7 @@ import 'cup_card.dart';
 import 'match_game.dart';
 import 'rm_theme.dart';
 import 'team_card.dart';
+import 'side_card.dart';
 import 'skins_card.dart' show SkinsGame;
 import 'stableford_card.dart';
 
@@ -34,6 +36,7 @@ class GamesTab extends StatelessWidget {
     final matchOn = matchEnabled(round);
     final stablefordIsOn = stablefordOn(round);
     final bestBallIsOn = bestBallOn(round);
+    final sideIsOn = sideFormatOn(round);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
@@ -52,6 +55,7 @@ class GamesTab extends StatelessWidget {
             ),
           ),
         if (stablefordIsOn) StablefordGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
+        if (sideIsOn) SideScoreGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
         if (bestBallIsOn) BestBallGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
         if (matchOn) MatchGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
         StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -62,7 +66,7 @@ class GamesTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (teamsOn) TeamPointsGame(tournamentId: tournamentId, roundId: roundId, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
-                if (!skinsOn && !matchOn && !stablefordIsOn && !bestBallIsOn && !teamsOn)
+                if (!skinsOn && !matchOn && !stablefordIsOn && !bestBallIsOn && !sideIsOn && !teamsOn)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text('No games in this round.', style: TextStyle(color: rm.muted, fontSize: 12)),

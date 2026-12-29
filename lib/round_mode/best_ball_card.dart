@@ -15,7 +15,7 @@ import 'rm_theme.dart';
 
 DocumentReference<Map<String, dynamic>> _roundRef(String t, String r) => FirebaseFirestore.instance.collection('tournaments').doc(t).collection('rounds').doc(r);
 
-Color _toParColor(RmColors rm, int? toPar) => toPar == null ? rm.muted : (toPar < 0 ? rm.score : rm.text);
+Color toParColorOf(RmColors rm, int? toPar) => toPar == null ? rm.muted : (toPar < 0 ? rm.score : rm.text);
 
 /// "STROKE PLAY", "NET 85%" or "GROSS", "1 BALL COUNTS": what kind of board this is.
 List<String> bestBallPills(BestBallSetup setup, {required bool net}) => [
@@ -24,8 +24,8 @@ List<String> bestBallPills(BestBallSetup setup, {required bool net}) => [
   setup.count == 1 ? '1 BALL COUNTS' : '${setup.count} BALLS COUNT',
 ];
 
-class _Pill extends StatelessWidget {
-  const _Pill(this.text, this.color);
+class BoardPill extends StatelessWidget {
+  const BoardPill(this.text, this.color, {super.key});
   final String text;
   final Color color;
 
@@ -45,12 +45,12 @@ class _Pills extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rm = context.rm;
-    return ScrollChips(alignStart: true, spacing: 6, children: [for (final p in bestBallPills(setup, net: net)) _Pill(p, p == 'STROKE PLAY' ? rm.sides : rm.muted)]);
+    return ScrollChips(alignStart: true, spacing: 6, children: [for (final p in bestBallPills(setup, net: net)) BoardPill(p, p == 'STROKE PLAY' ? rm.sides : rm.muted)]);
   }
 }
 
 /// Group numbers by group id, from the round's groups (empty until loaded or when unreadable).
-Stream<Map<String, int>> _groupOrders(String t, String r) => _roundRef(t, r).collection('groups').snapshots().map((s) => {
+Stream<Map<String, int>> groupOrdersOf(String t, String r) => _roundRef(t, r).collection('groups').snapshots().map((s) => {
   for (final d in s.docs) d.id: (d.data()['order'] as num?)?.toInt() ?? 0,
 });
 
@@ -93,7 +93,7 @@ class BestBallGame extends StatelessWidget {
               if (ordered.isEmpty)
                 Text(entries.isEmpty ? 'No sides yet.' : 'No holes yet.', style: TextStyle(color: rm.muted, fontSize: 12))
               else
-                _CardBody(ordered: ordered, net: net, uid: uid, tournamentId: tournamentId, roundId: roundId),
+                BoardCardBody(ordered: ordered, net: net, uid: uid, tournamentId: tournamentId, roundId: roundId),
             ],
           ),
         );
@@ -102,8 +102,8 @@ class BestBallGame extends StatelessWidget {
   }
 }
 
-class _CardBody extends StatelessWidget {
-  const _CardBody({required this.ordered, required this.net, required this.uid, required this.tournamentId, required this.roundId});
+class BoardCardBody extends StatelessWidget {
+  const BoardCardBody({super.key, required this.ordered, required this.net, required this.uid, required this.tournamentId, required this.roundId});
 
   final List<BestBallEntry> ordered;
   final bool net;
@@ -119,7 +119,7 @@ class _CardBody extends StatelessWidget {
     final shown = <BestBallEntry>[...ordered.take(3)];
     if (mine != null && !shown.contains(mine)) shown.add(mine);
     return StreamBuilder<Map<String, int>>(
-      stream: _groupOrders(tournamentId, roundId),
+      stream: groupOrdersOf(tournamentId, roundId),
       builder: (context, groups) => WithNames(
         ids: {for (final e in ordered) ...e.playerIds},
         uid: uid,
@@ -135,7 +135,7 @@ class _CardBody extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Text(toParText(v.toPar), style: TextStyle(color: mine != null ? rm.score : _toParColor(rm, v.toPar), fontSize: 30, fontWeight: FontWeight.w800)),
+                  Text(toParText(v.toPar), style: TextStyle(color: mine != null ? rm.score : toParColorOf(rm, v.toPar), fontSize: 30, fontWeight: FontWeight.w800)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -151,7 +151,7 @@ class _CardBody extends StatelessWidget {
               if (mine != null) Text(title(focus), style: TextStyle(color: rm.muted, fontSize: 12)),
               const SizedBox(height: 8),
               for (final e in shown)
-                _BoardRow(
+                BoardRow(
                   entry: e,
                   net: net,
                   title: title(e),
@@ -160,7 +160,7 @@ class _CardBody extends StatelessWidget {
                   compact: true,
                 ),
               const SizedBox(height: 4),
-              Text('${more > 0 ? '+$more more \u00B7 ' : ''}Tap for every side and every hole', style: TextStyle(color: rm.muted, fontSize: 12)),
+              if (more > 0) Text('+$more more', style: TextStyle(color: rm.muted, fontSize: 12)),
             ],
           );
         },
@@ -170,8 +170,8 @@ class _CardBody extends StatelessWidget {
 }
 
 /// One side on the board: place, names, group tag, thru and score to par.
-class _BoardRow extends StatelessWidget {
-  const _BoardRow({required this.entry, required this.net, required this.title, required this.tag, required this.mine, this.compact = false, this.onTap});
+class BoardRow extends StatelessWidget {
+  const BoardRow({super.key, required this.entry, required this.net, required this.title, required this.tag, required this.mine, this.compact = false, this.onTap});
 
   final BestBallEntry entry;
   final bool net;
@@ -203,7 +203,7 @@ class _BoardRow extends StatelessWidget {
             ),
           ),
           if (compact && tag != null) Padding(padding: const EdgeInsets.only(right: 8), child: Text(tag!, style: TextStyle(color: rm.muted, fontSize: 11))),
-          Text(v == null ? '-' : toParText(v.toPar), style: TextStyle(color: _toParColor(rm, v?.toPar), fontSize: compact ? 15 : 18, fontWeight: FontWeight.w800)),
+          Text(v == null ? '-' : toParText(v.toPar), style: TextStyle(color: toParColorOf(rm, v?.toPar), fontSize: compact ? 15 : 18, fontWeight: FontWeight.w800)),
           if (onTap != null) Icon(Icons.chevron_right, size: 18, color: rm.muted),
         ],
       ),
@@ -232,7 +232,7 @@ class _BestBallListPageState extends State<BestBallListPage> {
   String _filter = 'all';
 
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _standings = _roundRef(widget.tournamentId, widget.roundId).collection('standings').doc('bestBall').snapshots();
-  late final Stream<Map<String, int>> _groups = _groupOrders(widget.tournamentId, widget.roundId);
+  late final Stream<Map<String, int>> _groups = groupOrdersOf(widget.tournamentId, widget.roundId);
 
   @override
   Widget build(BuildContext context) {
@@ -286,14 +286,14 @@ class _BestBallListPageState extends State<BestBallListPage> {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: ScrollChips(
                           alignStart: true,
-                          children: [for (final c in chips) _FilterChip(label: c.$2, on: c.$1 == active, onTap: () => setState(() => _filter = c.$1))],
+                          children: [for (final c in chips) BoardFilterChip(label: c.$2, on: c.$1 == active, onTap: () => setState(() => _filter = c.$1))],
                         ),
                       ),
                     if (entries.isEmpty)
                       Text('No sides yet.', style: TextStyle(color: rm.muted))
                     else
                       for (final e in shown)
-                        _BoardRow(
+                        BoardRow(
                           entry: e,
                           net: net,
                           title: sideTitle(e.playerIds, name),
@@ -322,8 +322,8 @@ class _BestBallListPageState extends State<BestBallListPage> {
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.label, required this.on, required this.onTap});
+class BoardFilterChip extends StatelessWidget {
+  const BoardFilterChip({super.key, required this.label, required this.on, required this.onTap});
   final String label;
   final bool on;
   final VoidCallback onTap;
@@ -373,7 +373,7 @@ class _BestBallSideDetailPageState extends State<BestBallSideDetailPage> {
   late bool _net = widget.net;
   late final RoundCourse _course = RoundCourse(widget.round);
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _standings = _roundRef(widget.tournamentId, widget.roundId).collection('standings').doc('bestBall').snapshots();
-  late final Stream<Map<String, int>> _groups = _groupOrders(widget.tournamentId, widget.roundId);
+  late final Stream<Map<String, int>> _groups = groupOrdersOf(widget.tournamentId, widget.roundId);
   final Map<String, Stream<Map<String, Map<int, CardBall>>>> _cardStreams = {};
 
   Stream<Map<String, Map<int, CardBall>>> _cardsFor(List<String> ids) => _cardStreams.putIfAbsent(
@@ -430,7 +430,7 @@ class _BestBallSideDetailPageState extends State<BestBallSideDetailPage> {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: ScrollChips(
                             alignStart: true,
-                            children: [for (final e in groupSides) _FilterChip(label: sideTitle(e.playerIds, (id) => shortName(name(id))), on: e.sideId == _sideId, onTap: () => setState(() => _sideId = e.sideId))],
+                            children: [for (final e in groupSides) BoardFilterChip(label: sideTitle(e.playerIds, (id) => shortName(name(id))), on: e.sideId == _sideId, onTap: () => setState(() => _sideId = e.sideId))],
                           ),
                         ),
                       RmSegments(
@@ -499,7 +499,7 @@ class _SideHeader extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(v == null ? '-' : toParText(v.toPar), style: TextStyle(color: _toParColor(rm, v?.toPar), fontSize: 34, fontWeight: FontWeight.w800, height: 1.1)),
+                  Text(v == null ? '-' : toParText(v.toPar), style: TextStyle(color: toParColorOf(rm, v?.toPar), fontSize: 34, fontWeight: FontWeight.w800, height: 1.1)),
                   Text('thru ${sheet.thru} of $holesInRound', style: TextStyle(color: rm.muted, fontSize: 12)),
                 ],
               ),
@@ -584,7 +584,7 @@ class SideHoleTable extends StatelessWidget {
             ),
           ),
           for (final b in h.balls) Expanded(child: Center(child: _ball(context, b))),
-          SizedBox(width: _sumW, child: Center(child: Text(sideText, style: TextStyle(color: h.complete ? _toParColor(rm, h.toPar) : rm.muted, fontSize: 13, fontWeight: FontWeight.w800)))),
+          SizedBox(width: _sumW, child: Center(child: Text(sideText, style: TextStyle(color: h.complete ? toParColorOf(rm, h.toPar) : rm.muted, fontSize: 13, fontWeight: FontWeight.w800)))),
           SizedBox(width: _sumW, child: Center(child: Text(h.running == null ? '' : toParText(h.running), style: TextStyle(color: rm.muted, fontSize: 12)))),
         ],
       ),
@@ -624,7 +624,7 @@ class SideHoleTable extends StatelessWidget {
         children: [
           SizedBox(width: _holeW, child: Padding(padding: const EdgeInsets.only(left: 6), child: Text(label, style: TextStyle(color: rm.muted, fontSize: 11, fontWeight: FontWeight.w800)))),
           for (var i = 0; i < side.playerIds.length; i++) Expanded(child: Center(child: Text('${sheet.memberSum(i, front: front)}', style: TextStyle(color: rm.muted, fontSize: 12)))),
-          SizedBox(width: _sumW, child: Center(child: Text(toParText(toPar), style: TextStyle(color: _toParColor(rm, toPar), fontSize: 13, fontWeight: FontWeight.w800)))),
+          SizedBox(width: _sumW, child: Center(child: Text(toParText(toPar), style: TextStyle(color: toParColorOf(rm, toPar), fontSize: 13, fontWeight: FontWeight.w800)))),
           SizedBox(width: _sumW, child: Center(child: Text(total == null ? '' : toParText(total), style: TextStyle(color: rm.text, fontSize: 12, fontWeight: FontWeight.w700)))),
         ],
       ),
