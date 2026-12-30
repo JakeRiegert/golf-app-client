@@ -1,0 +1,65 @@
+name: Security
+
+# Extra eyes on every change, in a workflow of its own so it runs beside CI (it adds nothing to the time before a deploy)
+# and a scanner outage or a new advisory can never block a release by itself. Read the results under the repository's
+# Security tab and in this workflow's runs. Also runs every Monday, because new advisories appear for code that did not change.
+#   codeql   static analysis of the workflow files (CodeQL does not read Dart)
+#   secrets  gitleaks over the whole git history, for keys and tokens that were committed
+#   osv      known-vulnerable packages in pubspec.lock (the exact versions the app is built with)
+# Actions are pinned to a full commit hash (a tag can be moved); Dependabot keeps the hashes current.
+on:
+  push:
+    branches: [main, gcp]
+  pull_request:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
+        with:
+          languages: actions
+          build-mode: none
+      - uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
+        with:
+          category: /language:actions
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  osv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+        with:
+          scan-args: |-
+            --lockfile=pubspec.lock

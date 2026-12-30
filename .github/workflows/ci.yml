@@ -8,6 +8,10 @@ on:
 # Build verification only -- no deploy target has been decided for the client yet (App
 # Store/Play Store review flow, or a web hosting target), so this just keeps main from ever
 # breaking analysis/tests, same spirit as the backend's cdk deploy but without a "deploy" step.
+# Least privilege: CI only reads the code. (Without this line the token can default to write access.)
+permissions:
+  contents: read
+
 jobs:
   analyze-and-test:
     runs-on: ubuntu-latest
