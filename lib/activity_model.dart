@@ -265,6 +265,10 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
           '${((e.data['answersCleared'] as num?)?.toInt() ?? 0) > 0 ? ' The terms changed, so answer in or out again.' : ''}';
     case 'skins_entry_set':
       return '$actor put $target ${e.data['in'] == true ? 'in' : 'out of'} ${e.data['groupId'] == null ? 'skins' : (e.targetPlayerId == me ? "your group's skins" : "their group's skins")} for $round.';
+    case 'group_skins_answers_cleared':
+      if (e.data['off'] == true) return '$actor turned off your group\'s skins for $round, so your answer is gone.';
+      final clearedEntry = e.data['entry'];
+      return '$actor changed your group\'s skins for $round${clearedEntry is num ? ' to a ${money((clearedEntry * 100).round())} entry' : ''}, so answer in or out again.';
     case 'group_skins_lineup_fixed':
       return '$actor put ${whom('${e.data['playerId']}')} ${e.data['in'] == true ? 'in' : 'out of'} ${e.targetPlayerId == me ? 'your group\'s skins' : 'their group\'s skins'} for $round. The game is worked out again from hole 1.';
     case 'group_skins_moved':
