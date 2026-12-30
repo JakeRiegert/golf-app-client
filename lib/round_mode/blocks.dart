@@ -74,10 +74,14 @@ class MoneyChip extends StatelessWidget {
 
 /// A square tile for one hole: the hole number small, and a mark under it (a winner's initial, a dash for no result).
 class HoleTile extends StatelessWidget {
-  const HoleTile({super.key, required this.hole, required this.mark, this.color, this.selected = false, this.onTap});
+  const HoleTile({super.key, required this.hole, required this.mark, this.color, this.selected = false, this.onTap, this.solid = false, this.sub});
 
   final int hole;
   final String mark;
+  // Fills the tile with the colour (a winner) instead of tinting it.
+  final bool solid;
+  // A small line under the mark, such as the hole's yardage.
+  final String? sub;
   // Null draws the dashed "nothing happened here" tile.
   final Color? color;
   final bool selected;
@@ -91,7 +95,7 @@ class HoleTile extends StatelessWidget {
       aspectRatio: 1,
       child: Container(
         decoration: BoxDecoration(
-          color: c?.withValues(alpha: 0.25),
+          color: solid ? c : c?.withValues(alpha: 0.25),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: selected ? rm.text : (c ?? rm.line), width: selected ? 2 : 1),
         ),
@@ -102,8 +106,9 @@ class HoleTile extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('$hole', style: TextStyle(color: c == null ? rm.muted : rm.muted, fontSize: 9)),
-                Text(mark, style: TextStyle(color: c == null ? rm.muted : Color.lerp(c, Colors.white, 0.6), fontSize: 13, fontWeight: FontWeight.w800)),
+                Text('$hole', style: TextStyle(color: solid && c != null ? rm.onAccent.withValues(alpha: 0.7) : rm.muted, fontSize: 9)),
+                Text(mark, style: TextStyle(color: c == null ? rm.muted : (solid ? rm.onAccent : Color.lerp(c, Colors.white, 0.6)), fontSize: 13, fontWeight: FontWeight.w800)),
+                if (sub != null) Text(sub!, style: TextStyle(color: solid && c != null ? rm.onAccent.withValues(alpha: 0.7) : rm.muted, fontSize: 8)),
               ],
             ),
           ),

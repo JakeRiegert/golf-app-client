@@ -51,16 +51,20 @@ class MatchGame extends StatelessWidget {
               : WithNames(
                   ids: ids,
                   uid: uid,
-                  builder: (context, name, raw) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < summaries.length && i < shownMax; i++) ...[
-                        if (i > 0) Divider(height: 22, color: rm.line),
-                        MatchMiniCard(summary: summaries[i], uid: uid, name: name),
+                  builder: (context, name, raw) => TeamMatchColors(
+                    tournamentId: tournamentId,
+                    roundId: roundId,
+                    builder: (context, teamColors) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < summaries.length && i < shownMax; i++) ...[
+                          if (i > 0) Divider(height: 22, color: rm.line),
+                          MatchMiniCard(summary: summaries[i], uid: uid, name: name, colors: teamColors['${matches[i]['matchId']}']),
+                        ],
+                        if (summaries.length > shownMax)
+                          Padding(padding: const EdgeInsets.only(top: 10), child: Text('+${summaries.length - shownMax} more ${summaries.length - shownMax == 1 ? 'match' : 'matches'}', style: TextStyle(color: rm.muted, fontSize: 12))),
                       ],
-                      if (summaries.length > shownMax)
-                        Padding(padding: const EdgeInsets.only(top: 10), child: Text('+${summaries.length - shownMax} more ${summaries.length - shownMax == 1 ? 'match' : 'matches'}', style: TextStyle(color: rm.muted, fontSize: 12))),
-                    ],
+                    ),
                   ),
                 ),
         );

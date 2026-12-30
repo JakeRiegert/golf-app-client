@@ -1,9 +1,12 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../match_card_model.dart';
 import '../match_model.dart';
+import '../team_model.dart' show TeamRow;
 import 'blocks.dart';
 import 'rm_theme.dart';
+import 'team_card.dart' show teamColorAt;
 
 // A match as the real app draws it: a three-score row (points each side, the status in grey between), then a strip with one
 // tile per hole coloured by who won it. The folded card shows each match as a compact row; the detail screen shows the
@@ -18,21 +21,69 @@ List<Color> sideColors(MatchSummary s, String uid, RmColors rm) {
   return [rm.match, const Color(0xFF4DB8FF)];
 }
 
+/// The two team colours of each match (side 0, side 1), by match id, when the round turns its matches into team points; empty
+/// otherwise. A cup match is drawn in its teams' colours instead of "you" green against violet.
+class TeamMatchColors extends StatelessWidget {
+  const TeamMatchColors({super.key, required this.tournamentId, required this.roundId, required this.builder});
+  final String tournamentId;
+  final String roundId;
+  final Widget Function(BuildContext context, Map<String, List<Color>> colors) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    final tournament = FirebaseFirestore.instance.collection('tournaments').doc(tournamentId);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: tournament.collection('rounds').doc(roundId).collection('standings').doc('teams').snapshots(),
+      builder: (context, roundSnap) {
+        final lines = roundSnap.hasError ? null : roundSnap.data?.data();
+        if (lines == null || lines['source'] != 'match') return builder(context, const {});
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: tournament.collection('standings').doc('teams').snapshots(),
+          builder: (context, teamSnap) => builder(context, teamMatchColors(lines, teamSnap.hasError ? null : teamSnap.data?.data(), rm)),
+        );
+      },
+    );
+  }
+}
+
+/// matchId -> [side 0 colour, side 1 colour] from a round's team document and the tournament's team document.
+Map<String, List<Color>> teamMatchColors(Map<String, dynamic> roundTeams, Map<String, dynamic>? tournamentTeams, RmColors rm) {
+  final teams = [for (final t in (tournamentTeams?['teams'] as List?) ?? const []) if (t is Map) t];
+  Color? colorOf(String teamId) {
+    for (var i = 0; i < teams.length; i++) {
+      if ('${teams[i]['teamId']}' != teamId) continue;
+      return teamColorAt(TeamRow(teamId: teamId, name: '${teams[i]['name'] ?? teamId}', color: teams[i]['color'] as String?, points: 0, projected: 0, remaining: 0), i, rm);
+    }
+    return null;
+  }
+
+  final out = <String, List<Color>>{};
+  for (final line in (roundTeams['matches'] as List?) ?? const []) {
+    if (line is! Map || line['teams'] is! List || (line['teams'] as List).length != 2) continue;
+    final a = colorOf('${(line['teams'] as List)[0]}'), b = colorOf('${(line['teams'] as List)[1]}');
+    if (a != null && b != null) out['${line['matchId']}'] = [a, b];
+  }
+  return out;
+}
+
 /// "You & Sam", "Alex": the names of a side, with "You" for the person looking.
 String sideName(List<String> ids, String Function(String id) name) => ids.map(name).join(' & ');
 
 /// The three-score row for one match.
 class MatchScoreRow extends StatelessWidget {
-  const MatchScoreRow({super.key, required this.summary, required this.uid, required this.name, this.big = false});
+  const MatchScoreRow({super.key, required this.summary, required this.uid, required this.name, this.big = false, this.colors});
   final MatchSummary summary;
   final String uid;
   final String Function(String id) name;
   final bool big;
+  // The two side colours when they are not the usual "you" green and violet (a cup match: the teams' colours).
+  final List<Color>? colors;
 
   @override
   Widget build(BuildContext context) {
     final rm = context.rm;
-    final c = sideColors(summary, uid, rm);
+    final c = colors ?? sideColors(summary, uid, rm);
     String score(int i) => summary.settled ? pointsText(summary.points[i]) : '\u2013';
     return ThreeScore(
       leftName: sideName(summary.sides[0], name),
@@ -83,10 +134,11 @@ class HoleStrip extends StatelessWidget {
 
 /// The folded view of one match: the score row over the strip.
 class MatchMiniCard extends StatelessWidget {
-  const MatchMiniCard({super.key, required this.summary, required this.uid, required this.name});
+  const MatchMiniCard({super.key, required this.summary, required this.uid, required this.name, this.colors});
   final MatchSummary summary;
   final String uid;
   final String Function(String id) name;
+  final List<Color>? colors;
 
   @override
   Widget build(BuildContext context) {
@@ -94,9 +146,9 @@ class MatchMiniCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MatchScoreRow(summary: summary, uid: uid, name: name),
+        MatchScoreRow(summary: summary, uid: uid, name: name, colors: colors),
         const SizedBox(height: 8),
-        HoleStrip(holes: summary.holes, colors: sideColors(summary, uid, rm)),
+        HoleStrip(holes: summary.holes, colors: colors ?? sideColors(summary, uid, rm)),
       ],
     );
   }
@@ -117,6 +169,8 @@ class MatchDetailCard extends StatelessWidget {
     required this.onConcede,
     required this.onUndo,
     required this.onDecide,
+    this.colors,
+    this.yards = const [],
   });
 
   final MatchSummary summary;
@@ -131,12 +185,16 @@ class MatchDetailCard extends StatelessWidget {
   final VoidCallback onConcede;
   final void Function(int hole) onUndo;
   final void Function(String part) onDecide;
+  // Team colours for a cup match; null draws "you" green against violet.
+  final List<Color>? colors;
+  // Each hole's yardage from the round's tee, by hole number minus one; empty when there is none.
+  final List<int?> yards;
 
   @override
   Widget build(BuildContext context) {
     final rm = context.rm;
     final s = summary;
-    final colors = sideColors(s, uid, rm);
+    final colors = this.colors ?? sideColors(s, uid, rm);
     final a = sideName(s.sides[0], name);
     final b = sideName(s.sides[1], name);
     final result = match['result'] is Map ? Map<String, dynamic>.from(match['result'] as Map) : null;
@@ -156,7 +214,7 @@ class MatchDetailCard extends StatelessWidget {
         children: [
           Text('GROUP ${s.groupOrder ?? ''}', style: TextStyle(color: rm.muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
           const SizedBox(height: 8),
-          MatchScoreRow(summary: s, uid: uid, name: name, big: true),
+          MatchScoreRow(summary: s, uid: uid, name: name, big: true, colors: this.colors),
           if (s.blocked == 'mixedTables')
             _note(rm, 'Not scored: different hole rankings.')
           else if (s.blocked == 'noCourse')
@@ -183,7 +241,7 @@ class MatchDetailCard extends StatelessWidget {
             const SizedBox(height: 12),
             for (final seg in segments) ..._segment(context, rm, seg, a, b),
           ],
-          if (strokes != null) _note(rm, 'Strokes: $strokes'),
+          if (strokes != null) _note(rm, '$strokes on the hardest holes'),
           if (result != null && (result['handicapMissing'] as List?)?.isNotEmpty == true)
             _note(rm, 'No handicap for ${sideText([for (final id in result['handicapMissing'] as List) name('$id')])}: counted as 0.'),
           for (final c in conceded)
@@ -213,7 +271,8 @@ class MatchDetailCard extends StatelessWidget {
   Widget _tile(HoleDot h, List<Color> colors, List<String> marks) {
     final win = h.winner;
     final mark = win != null ? '${marks[win]}${h.conceded != null ? '*' : ''}' : (h.halved ? '\u2013' : '');
-    return HoleTile(hole: h.hole, mark: mark, color: win == null ? null : colors[win]);
+    final y = h.hole >= 1 && h.hole <= yards.length ? yards[h.hole - 1] : null;
+    return HoleTile(hole: h.hole, mark: mark, color: win == null ? null : colors[win], solid: win != null, sub: y == null ? null : '$y');
   }
 
   List<Widget> _segment(BuildContext context, RmColors rm, Map<String, dynamic> seg, String a, String b) {

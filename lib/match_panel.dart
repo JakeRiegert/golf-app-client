@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'stableford_card_model.dart' show roundYards;
 import 'package:flutter/material.dart';
 
 import 'dialog_utils.dart';
@@ -524,12 +525,16 @@ class _MatchBoardState extends State<MatchBoard> {
           if (matches.isEmpty) {
             return Text(status == 'scheduled' ? 'Matches show here once the round starts.' : 'No matches are set up in this round.', style: theme.textTheme.bodySmall);
           }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(setupLine(setup, showMoney: !widget.spectator), style: theme.textTheme.bodySmall)),
-              for (final m in matchesMineFirst(matches, widget.uid)) _detailCard(m, setup, status),
-            ],
+          return TeamMatchColors(
+            tournamentId: widget.tournamentId,
+            roundId: widget.roundId,
+            builder: (context, teamColors) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(setupLine(setup, showMoney: !widget.spectator), style: theme.textTheme.bodySmall)),
+                for (final m in matchesMineFirst(matches, widget.uid)) _detailCard(m, setup, status, teamColors['${m['matchId']}']),
+              ],
+            ),
           );
         }
         return Column(
@@ -554,7 +559,7 @@ class _MatchBoardState extends State<MatchBoard> {
 
   String _shown(String id) => id == widget.uid ? 'You' : _name(id);
 
-  Widget _detailCard(Map<String, dynamic> match, MatchSetup setup, String status) {
+  Widget _detailCard(Map<String, dynamic> match, MatchSetup setup, String status, List<Color>? teamColors) {
     final summary = MatchSummary.from(match, setup);
     final result = match['result'] is Map;
     final mine = summary.involves(widget.uid);
@@ -571,6 +576,8 @@ class _MatchBoardState extends State<MatchBoard> {
       onConcede: () => _concede(match),
       onUndo: (hole) => _undo(match, hole),
       onDecide: (part) => _decide('${match['matchId']}', part),
+      colors: teamColors,
+      yards: roundYards(widget.round),
     );
   }
 
