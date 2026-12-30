@@ -66,7 +66,9 @@ class SkinsGame extends StatelessWidget {
 }
 
 class SkinsFolded extends StatelessWidget {
-  const SkinsFolded({super.key, required this.tracker, required this.uid, this.tournamentId, this.roundId, this.round, this.showMoney = false, this.label = 'SKINS'});
+  const SkinsFolded({super.key, required this.tracker, required this.uid, this.tournamentId, this.roundId, this.round, this.showMoney = false, this.label = 'SKINS', this.footer});
+  // Shown at the bottom of the detail screen (a group game links to the other groups there).
+  final Widget? footer;
   // The game's name in the title: SKINS for the field, GROUP SKINS for a group's own game.
   final String label;
   final SkinsTracker tracker;
@@ -89,7 +91,7 @@ class SkinsFolded extends StatelessWidget {
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => Theme(
           data: roundModeTheme(),
-          child: SkinsDetailPage(tracker: t, uid: uid, title: title, tournamentId: tournamentId, roundId: roundId, round: round, showMoney: showMoney),
+          child: SkinsDetailPage(tracker: t, uid: uid, title: title, tournamentId: tournamentId, roundId: roundId, round: round, showMoney: showMoney, footer: footer),
         ),
       )),
       child: WithNames(
@@ -452,7 +454,8 @@ Future<List<EventRound>> loadEventRounds(String tournamentId, {required bool sho
 }
 
 class SkinsDetailPage extends StatefulWidget {
-  const SkinsDetailPage({super.key, required this.tracker, required this.uid, required this.title, this.tournamentId, this.roundId, this.round, this.showMoney = false});
+  const SkinsDetailPage({super.key, required this.tracker, required this.uid, required this.title, this.tournamentId, this.roundId, this.round, this.showMoney = false, this.footer});
+  final Widget? footer;
   final SkinsTracker tracker;
   final String uid;
   final String title;
@@ -532,6 +535,7 @@ class _SkinsDetailPageState extends State<SkinsDetailPage> {
               roundId: widget.roundId,
               round: widget.round,
             ),
+          if (widget.footer != null && !_event) Padding(padding: const EdgeInsets.only(top: 12), child: widget.footer!),
         ],
       ),
     );

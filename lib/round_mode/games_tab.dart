@@ -8,12 +8,11 @@ import '../skins_panel.dart' show SkinsPanel;
 import '../stableford_model.dart' show stablefordOn;
 import 'best_ball_card.dart';
 import 'cup_card.dart';
-import 'group_skins_card.dart';
 import 'match_game.dart';
 import 'rm_theme.dart';
 import 'team_card.dart';
 import 'side_card.dart';
-import 'skins_card.dart' show SkinsGame;
+import 'skins_hub.dart' show SkinsHub;
 import 'stableford_card.dart';
 
 // The Games tab: every game this round plays, each in its own colour (skins amber, match play violet, team points
@@ -42,20 +41,20 @@ class GamesTab extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
         CupGame(tournamentId: tournamentId, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
-        if (skinsOn)
-          SkinsGame(
+        if (skinsOn || inRound || isAdmin)
+          SkinsHub(
             tournamentId: tournamentId,
             roundId: roundId,
             round: round,
             uid: uid,
-            showMoney: inRound || isAdmin,
+            isAdmin: isAdmin,
+            inRound: inRound,
             before: _GameCard(
               color: rm.skins,
               title: 'SKINS',
               child: SkinsPanel(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, canEdit: false, spectator: !inRound && !isAdmin),
             ),
           ),
-        GroupSkinsGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, isAdmin: isAdmin, inRound: inRound),
         if (stablefordIsOn) StablefordGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
         if (sideIsOn) SideScoreGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
         if (bestBallIsOn) BestBallGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
@@ -69,9 +68,15 @@ class GamesTab extends StatelessWidget {
               children: [
                 if (teamsOn) TeamPointsGame(tournamentId: tournamentId, roundId: roundId, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
                 if (!skinsOn && !matchOn && !stablefordIsOn && !bestBallIsOn && !sideIsOn && !teamsOn)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text('No games in this round.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                  // A group's own skins game still counts as a game in the round.
+                  StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: inRound || isAdmin ? FirebaseFirestore.instance.collection('tournaments').doc(tournamentId).collection('rounds').doc(roundId).collection('groupSkins').snapshots() : const Stream.empty(),
+                    builder: (context, groupGames) => (groupGames.data?.docs.isNotEmpty ?? false)
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text('No games in this round.', style: TextStyle(color: rm.muted, fontSize: 12)),
+                          ),
                   ),
               ],
             );

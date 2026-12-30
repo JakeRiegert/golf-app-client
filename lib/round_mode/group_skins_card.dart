@@ -8,6 +8,7 @@ import '../skins_tracker_model.dart';
 import 'blocks.dart';
 import 'rm_theme.dart';
 import 'skins_card.dart' show SkinsFolded;
+import 'skins_hub.dart' show OtherGroupsLink;
 
 // A playing group's own skins game on the Games tab. Five stages, one card each: no game yet (Set up), answering (in or
 // out, who has answered, the terms), locked (entries are in, waiting for scores), live and final (the same money tracker
@@ -71,6 +72,7 @@ class GroupSkinsCard extends StatefulWidget {
     required this.uid,
     required this.isAdmin,
     required this.label,
+    this.slim = false,
   });
 
   final String tournamentId;
@@ -81,6 +83,8 @@ class GroupSkinsCard extends StatefulWidget {
   final String uid;
   final bool isAdmin;
   final String label;
+  // Only the Set up link, not a card (the field skins card is on screen and this is a side offer).
+  final bool slim;
 
   @override
   State<GroupSkinsCard> createState() => _GroupSkinsCardState();
@@ -153,6 +157,9 @@ class _GroupSkinsCardState extends State<GroupSkinsCard> {
       stream: cards,
       builder: (context, snap) {
         if (!snap.hasData || groupHasScores(snap.data!.docs.map((d) => d.data()))) return const SizedBox.shrink();
+        if (widget.slim) {
+          return Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _busy ? null : () => _setUp(null), child: const Text('Set up group skins')));
+        }
         return RmGameCard(
           color: rm.skins,
           title: widget.label,
@@ -240,7 +247,13 @@ class _GroupSkinsCardState extends State<GroupSkinsCard> {
         if (data == null) return note('LOCKED', 'Entries are in. Results come with the next scores.');
         if (data['status'] == 'calledOff') return note('CALLED OFF', 'Fewer than two players were in. Nobody owes anything.');
         if (data['status'] == 'cancelled') return note('CANCELLED', 'Entries returned.');
-        return SkinsFolded(tracker: SkinsTracker.from(data, data), uid: widget.uid, showMoney: true, label: widget.label);
+        return SkinsFolded(
+          tracker: SkinsTracker.from(data, data),
+          uid: widget.uid,
+          showMoney: true,
+          label: widget.label,
+          footer: OtherGroupsLink(tournamentId: widget.tournamentId, roundId: widget.roundId, uid: widget.uid, isAdmin: widget.isAdmin, mineGroupId: widget.groupId),
+        );
       },
     );
   }
