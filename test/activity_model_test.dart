@@ -10,7 +10,7 @@ const types = [
   'round_deleted', 'round_started', 'groups_changed', 'tee_time_changed', 'round_players_changed', 'round_ended',
   'round_cancelled', 'score_corrected', 'playing_handicap_changed', 'card_incomplete', 'card_marked_incomplete',
   'late_score_added', 'own_score_corrected', 'skins_settings_changed', 'skins_entry_set', 'skins_answer_voided',
-  'skins_payment_received', 'skins_payment_undone', 'skins_money_visibility_changed', 'skins_plan_changed', 'group_skins_moved',
+  'skins_payment_received', 'skins_payment_undone', 'skins_money_visibility_changed', 'skins_plan_changed', 'group_skins_moved', 'group_skins_lineup_fixed',
   'match_settings_changed', 'hole_conceded', 'concession_undone', 'match_decision_set', 'team_competition_changed', 'round_team_points_changed', 'team_pot_changed', 'team_pot_tiebreak_set', 'cup_dormant', 'cup_decided',
 ];
 
@@ -139,6 +139,11 @@ void main() {
     expect(describeEvent(event('skins_entry_set', target: 'sam', data: {'number': 1, 'in': false, 'groupId': 'g1'}), name), "Jake put Sam out of their group's skins for Round 1.");
     expect(describeEvent(event('skins_entry_set', target: 'sam', data: {'number': 1, 'in': true}), name), 'Jake put Sam in skins for Round 1.');
     expect(describeEvent(event('skins_entry_set', target: 'sam', data: {'number': 1, 'in': false, 'groupId': 'g1'}), name, me: 'sam'), "Jake put you out of your group's skins for Round 1.");
+    // The organizer fixing who is in after the group teed off: each player in the game gets the same sentence.
+    final fixedLineup = event('group_skins_lineup_fixed', target: 'alex', data: {'number': 1, 'playerId': 'sam', 'in': true, 'groupId': 'g1'});
+    expect(describeEvent(fixedLineup, name), "Jake put Sam in their group's skins for Round 1. The game is worked out again from hole 1.");
+    expect(describeEvent(fixedLineup, name, me: 'alex'), "Jake put Sam in your group's skins for Round 1. The game is worked out again from hole 1.");
+    expect(describeEvent(event('group_skins_lineup_fixed', target: 'sam', data: {'number': 1, 'playerId': 'sam', 'in': false}), name, me: 'sam'), "Jake put you out of your group's skins for Round 1. The game is worked out again from hole 1.");
     // The note a group's players get when a correction moved their group's skin: same order for everyone.
     final note = event('group_skins_moved', target: 'sam', data: {
       'number': 1,
