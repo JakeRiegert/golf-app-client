@@ -295,3 +295,43 @@ class RmSegments extends StatelessWidget {
     );
   }
 }
+
+/// The small Gross | Net switch under a board, on the right. [net] is the view shown; [accent] colours the Net side.
+class NetGrossSwitch extends StatelessWidget {
+  const NetGrossSwitch({super.key, required this.net, required this.onChanged, required this.accent});
+  final bool net;
+  final ValueChanged<bool> onChanged;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Gross', style: TextStyle(color: net ? rm.muted : rm.text, fontSize: 12, fontWeight: FontWeight.w700)),
+            Transform.scale(
+              scale: 0.75,
+              child: Switch(
+                key: const ValueKey('net-switch'),
+                value: net,
+                onChanged: onChanged,
+                activeThumbColor: rm.onAccent,
+                activeTrackColor: accent,
+                inactiveThumbColor: rm.text,
+                inactiveTrackColor: rm.raised,
+                trackOutlineColor: WidgetStatePropertyAll(rm.line),
+              ),
+            ),
+            Text('Net', style: TextStyle(color: net ? rm.text : rm.muted, fontSize: 12, fontWeight: FontWeight.w700)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

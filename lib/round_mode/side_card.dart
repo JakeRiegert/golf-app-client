@@ -146,14 +146,6 @@ class _SideBoardState extends State<SideBoard> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      RmSegments(
-                        labels: const ['Net', 'Gross'],
-                        selected: net ? 0 : 1,
-                        accent: rm.sides,
-                        disabled: canNet ? const {} : const {0},
-                        onSelect: (i) => setState(() => _net = i == 0),
-                      ),
-                      const SizedBox(height: 12),
                       if (chips.length > 2)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
@@ -173,6 +165,7 @@ class _SideBoardState extends State<SideBoard> {
                               mine: e.playerIds.contains(widget.uid),
                             ),
                           ),
+                      if (canNet && entries.isNotEmpty) NetGrossSwitch(net: net, onChanged: (v) => setState(() => _net = v), accent: rm.sides),
                       if (net && bestBallScratch(standings).isNotEmpty)
                         Padding(padding: const EdgeInsets.only(top: 4), child: Text('Scratch: ${bestBallScratch(standings).map(raw).join(', ')}', style: TextStyle(color: rm.muted, fontSize: 12))),
                       if (drives.isNotEmpty) _Block(title: 'DRIVES', lines: [for (final d in drives) (d.text, d.state == 'ok' ? null : rm.bogey)]),
