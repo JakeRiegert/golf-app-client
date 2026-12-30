@@ -9,6 +9,7 @@ import '../round_end_panel.dart' show FinishCardButton;
 import '../rounds_section.dart' show playerNameOf;
 import '../scoring_helpers.dart';
 import 'group_scorecard_tab.dart' show HoleJump;
+import 'group_skins_card.dart' show GroupSkinsBanner;
 import 'hole_strip.dart';
 import '../side_score_model.dart' show CreditsDraft, creditsFromMap, driveLines, playersWithoutSide, sideFormatOn, sideHandicapOf, sideSetupOf, sideTitle;
 import 'blocks.dart' show WithNames;
@@ -330,6 +331,7 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                         ],
                       ),
                       const SizedBox(height: 6),
+                      if (group.id == mine?.id) GroupSkinsBanner(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, groupId: group.id, uid: widget.uid),
                       if (widget.round['status'] == 'finalized')
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),

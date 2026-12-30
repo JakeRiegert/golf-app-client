@@ -66,7 +66,9 @@ class SkinsGame extends StatelessWidget {
 }
 
 class SkinsFolded extends StatelessWidget {
-  const SkinsFolded({super.key, required this.tracker, required this.uid, this.tournamentId, this.roundId, this.round, this.showMoney = false});
+  const SkinsFolded({super.key, required this.tracker, required this.uid, this.tournamentId, this.roundId, this.round, this.showMoney = false, this.label = 'SKINS'});
+  // The game's name in the title: SKINS for the field, GROUP SKINS for a group's own game.
+  final String label;
   final SkinsTracker tracker;
   final String uid;
   final String? tournamentId;
@@ -78,7 +80,7 @@ class SkinsFolded extends StatelessWidget {
   Widget build(BuildContext context) {
     final rm = context.rm;
     final t = tracker;
-    final title = 'SKINS · ${t.isNet ? 'NET' : 'GROSS'}';
+    final title = '$label · ${t.isNet ? 'NET' : 'GROSS'}';
     final ids = {...t.series.keys, for (final h in t.holes) ...h.leaders};
     return RmGameCard(
       color: rm.skins,

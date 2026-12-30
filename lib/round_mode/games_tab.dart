@@ -8,6 +8,7 @@ import '../skins_panel.dart' show SkinsPanel;
 import '../stableford_model.dart' show stablefordOn;
 import 'best_ball_card.dart';
 import 'cup_card.dart';
+import 'group_skins_card.dart';
 import 'match_game.dart';
 import 'rm_theme.dart';
 import 'team_card.dart';
@@ -54,6 +55,7 @@ class GamesTab extends StatelessWidget {
               child: SkinsPanel(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, canEdit: false, spectator: !inRound && !isAdmin),
             ),
           ),
+        GroupSkinsGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid, isAdmin: isAdmin, inRound: inRound),
         if (stablefordIsOn) StablefordGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
         if (sideIsOn) SideScoreGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
         if (bestBallIsOn) BestBallGame(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid),
