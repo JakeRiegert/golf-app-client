@@ -70,7 +70,8 @@ Map<String, List<Color>> teamMatchColors(Map<String, dynamic> roundTeams, Map<St
 /// "You & Sam", "Alex": the names of a side, with "You" for the person looking.
 String sideName(List<String> ids, String Function(String id) name) => ids.map(name).join(' & ');
 
-/// The three-score row for one match.
+/// The score row for one match: both sides' names at the ends, the state in the middle (5&4, 2 UP thru 9, Halved) with an
+/// arrow toward whoever is ahead, and the leader's name lit up. No points here; the parts below the tiles carry those.
 class MatchScoreRow extends StatelessWidget {
   const MatchScoreRow({super.key, required this.summary, required this.uid, required this.name, this.big = false, this.colors});
   final MatchSummary summary;
@@ -84,17 +85,46 @@ class MatchScoreRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final rm = context.rm;
     final c = colors ?? sideColors(summary, uid, rm);
-    String score(int i) => summary.settled ? pointsText(summary.points[i]) : '\u2013';
-    return ThreeScore(
-      leftName: sideName(summary.sides[0], name),
-      leftScore: score(0),
-      rightName: sideName(summary.sides[1], name),
-      rightScore: score(1),
-      middle: summary.middle,
-      middleSub: summary.sub.isEmpty ? null : summary.sub,
-      leftColor: summary.leader == 0 ? c[0] : null,
-      rightColor: summary.leader == 1 ? c[1] : null,
-      big: big,
+    final leader = summary.leader;
+    Widget side(int i, TextAlign align) {
+      final lit = leader == i;
+      final color = leader == null ? rm.text : (lit ? Color.lerp(c[i], Colors.white, 0.3)! : rm.muted);
+      return Expanded(
+        child: Text(
+          sideName(summary.sides[i], name),
+          textAlign: align,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: color, fontSize: big ? 18 : 15, fontWeight: lit ? FontWeight.w800 : FontWeight.w500, height: 1.15),
+        ),
+      );
+    }
+
+    final arrowColor = leader == null ? null : Color.lerp(c[leader], Colors.white, 0.3);
+    final arrowSize = big ? 28.0 : 22.0;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        side(0, TextAlign.start),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (leader == 0) Icon(Icons.chevron_left, size: arrowSize, color: arrowColor),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(summary.middle, textAlign: TextAlign.center, style: TextStyle(color: leader == null ? rm.muted : rm.text, fontSize: big ? 18 : 15, fontWeight: FontWeight.w800)),
+                  if (summary.sub.isNotEmpty) Text(summary.sub, textAlign: TextAlign.center, style: TextStyle(color: rm.muted, fontSize: 11)),
+                ],
+              ),
+              if (leader == 1) Icon(Icons.chevron_right, size: arrowSize, color: arrowColor),
+            ],
+          ),
+        ),
+        side(1, TextAlign.end),
+      ],
     );
   }
 }
@@ -235,9 +265,12 @@ class MatchDetailCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
             ],
-            Text('${marks[0]} = $a, ${marks[1]} = $b${conceded.isNotEmpty ? '. * conceded' : ''}', style: TextStyle(color: rm.muted, fontSize: 11)),
+            // The initials on the tiles are enough unless two sides share one (then 1 and 2 need a key); a star needs its word.
+            if (marks[0] == '1' || conceded.isNotEmpty)
+              Text([if (marks[0] == '1') '1 = $a, 2 = $b', if (conceded.isNotEmpty) '* conceded'].join('. '), style: TextStyle(color: rm.muted, fontSize: 11)),
           ],
-          if (segments.isNotEmpty) ...[
+          // One part (a one point match) says nothing the row above does not; parts show when there are several or one waits for a decision.
+          if (segments.length > 1 || (canDecide && segments.any((x) => x['state'] == 'unfinished'))) ...[
             const SizedBox(height: 12),
             for (final seg in segments) ..._segment(context, rm, seg, a, b),
           ],
