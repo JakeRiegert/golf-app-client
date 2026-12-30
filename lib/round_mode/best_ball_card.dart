@@ -291,9 +291,6 @@ class _BestBallBoardState extends State<BestBallBoard> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Pills(setup: setup, net: net),
-                    const SizedBox(height: 4),
-                    Text(bestBallLine(setup), style: TextStyle(color: rm.muted, fontSize: 12)),
-                    Text(bestBallStatus(standings), style: TextStyle(color: rm.muted, fontSize: 12)),
                     const SizedBox(height: 12),
                     if (chips.length > 2)
                       Padding(
