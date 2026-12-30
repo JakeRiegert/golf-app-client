@@ -99,7 +99,7 @@ class _Body extends StatelessWidget {
 
 // ---- the detail screen ---------------------------------------------------------------------------------------------
 
-class StablefordDetailPage extends StatefulWidget {
+class StablefordDetailPage extends StatelessWidget {
   const StablefordDetailPage({super.key, required this.tournamentId, required this.roundId, required this.round, required this.uid});
 
   final String tournamentId;
@@ -108,12 +108,40 @@ class StablefordDetailPage extends StatefulWidget {
   final String uid;
 
   @override
-  State<StablefordDetailPage> createState() => _StablefordDetailPageState();
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: rm.bg,
+        surfaceTintColor: Colors.transparent,
+        title: const Text('STABLEFORD', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+        centerTitle: true,
+      ),
+      body: SingleChildScrollView(child: StablefordBoard(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid)),
+    );
+  }
+}
+
+/// The whole Stableford board (Front, Back, Total, the points guide and a player's holes), as the detail page and the
+/// Leaderboard tab both show it. It does not scroll by itself.
+class StablefordBoard extends StatefulWidget {
+  const StablefordBoard({super.key, required this.tournamentId, required this.roundId, required this.round, required this.uid, this.padding = const EdgeInsets.fromLTRB(16, 4, 16, 28), this.compact = false});
+
+  final EdgeInsets padding;
+  // Just the ranking: no points guide and no hole tiles (the Leaderboard tab; the Games tab page has the rest).
+  final bool compact;
+  final String tournamentId;
+  final String roundId;
+  final Map<String, dynamic> round;
+  final String uid;
+
+  @override
+  State<StablefordBoard> createState() => _StablefordBoardState();
 }
 
 enum _View { front, back, total }
 
-class _StablefordDetailPageState extends State<StablefordDetailPage> {
+class _StablefordBoardState extends State<StablefordBoard> {
   _View _view = _View.total;
   String? _picked;
   // Net (the server's total, handicap in) or gross (the points from the holes). The round's setting decides which opens: a
@@ -136,24 +164,15 @@ class _StablefordDetailPageState extends State<StablefordDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final rm = context.rm;
-    final setup = stablefordSetupOf(widget.round)!;
-    final title = 'STABLEFORD';
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: rm.bg,
-        surfaceTintColor: Colors.transparent,
-        title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
-        centerTitle: true,
-      ),
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: _ref.collection('standings').doc('stableford').snapshots(),
-        builder: (context, standSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _ref.collection('scores').snapshots(),
-          builder: (context, scoreSnap) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-            stream: _ref.collection('standings').doc('strokePlay').snapshots(),
-            builder: (context, strokeSnap) => _content(context, setup, standSnap.data?.data(), scoreSnap, strokeSnap.data?.data()),
-          ),
+    final setup = stablefordSetupOf(widget.round);
+    if (setup == null) return const SizedBox.shrink();
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _ref.collection('standings').doc('stableford').snapshots(),
+      builder: (context, standSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _ref.collection('scores').snapshots(),
+        builder: (context, scoreSnap) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: _ref.collection('standings').doc('strokePlay').snapshots(),
+          builder: (context, strokeSnap) => _content(context, setup, standSnap.data?.data(), scoreSnap, strokeSnap.data?.data()),
         ),
       ),
     );
@@ -195,8 +214,10 @@ class _StablefordDetailPageState extends State<StablefordDetailPage> {
     return WithNames(
       ids: [for (final e in entries) e.playerId],
       uid: widget.uid,
-      builder: (context, name, raw) => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+      builder: (context, name, raw) => Padding(
+        padding: widget.padding,
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           RmSegments(
             labels: [for (final v in views) switch (v) { _View.front => nines.length == 2 ? 'Front' : 'Holes', _View.back => 'Back', _View.total => 'Total' }],
@@ -249,15 +270,18 @@ class _StablefordDetailPageState extends State<StablefordDetailPage> {
               tee: roundTeeName(round),
               onPick: (id) => setState(() => _picked = id),
             ),
+          if (!widget.compact) ...[
           const SizedBox(height: 18),
           _SectionLabel('POINTS GUIDE \u00B7 THIS ROUND\u2019S TABLE'),
           _Guide(setup: setup),
-          if (canSeeHoles) ...[
+          ],
+          if (canSeeHoles && !widget.compact) ...[
             const SizedBox(height: 18),
             _SectionLabel('TAP A PLAYER \u00B7 ${name(picked).toUpperCase()}'),
             _PlayerHoles(sheet: sheets.firstWhere((s) => s.playerId == picked, orElse: () => sheets.first), setup: setup, net: _net, name: name, mine: picked == widget.uid),
           ],
         ],
+        ),
       ),
     );
   }

@@ -214,7 +214,7 @@ class BoardRow extends StatelessWidget {
 
 // ---- the ranked list ----------------------------------------------------------------------------------------------
 
-class BestBallListPage extends StatefulWidget {
+class BestBallListPage extends StatelessWidget {
   const BestBallListPage({super.key, required this.tournamentId, required this.roundId, required this.round, required this.uid});
 
   final String tournamentId;
@@ -223,10 +223,36 @@ class BestBallListPage extends StatefulWidget {
   final String uid;
 
   @override
-  State<BestBallListPage> createState() => _BestBallListPageState();
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: rm.bg,
+        surfaceTintColor: Colors.transparent,
+        title: const Text('BEST BALL', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+        centerTitle: true,
+      ),
+      body: SingleChildScrollView(child: BestBallBoard(tournamentId: tournamentId, roundId: roundId, round: round, uid: uid)),
+    );
+  }
 }
 
-class _BestBallListPageState extends State<BestBallListPage> {
+/// The ranked best ball sides (Net | Gross, group chips, a row per side), as the list page and the Leaderboard tab both
+/// show it. It does not scroll by itself.
+class BestBallBoard extends StatefulWidget {
+  const BestBallBoard({super.key, required this.tournamentId, required this.roundId, required this.round, required this.uid, this.padding = const EdgeInsets.fromLTRB(16, 4, 16, 28)});
+
+  final EdgeInsets padding;
+  final String tournamentId;
+  final String roundId;
+  final Map<String, dynamic> round;
+  final String uid;
+
+  @override
+  State<BestBallBoard> createState() => _BestBallBoardState();
+}
+
+class _BestBallBoardState extends State<BestBallBoard> {
   bool? _net;
   // null = every side, 'mine' = my group, else a group id.
   String _filter = 'all';
@@ -237,15 +263,9 @@ class _BestBallListPageState extends State<BestBallListPage> {
   @override
   Widget build(BuildContext context) {
     final rm = context.rm;
-    final setup = bestBallSetupOf(widget.round)!;
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: rm.bg,
-        surfaceTintColor: Colors.transparent,
-        title: const Text('BEST BALL', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
-        centerTitle: true,
-      ),
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+    final setup = bestBallSetupOf(widget.round);
+    if (setup == null) return const SizedBox.shrink();
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _standings,
         builder: (context, snap) {
           final standings = snap.data?.data();
@@ -265,8 +285,10 @@ class _BestBallListPageState extends State<BestBallListPage> {
               return WithNames(
                 ids: {for (final e in entries) ...e.playerIds},
                 uid: widget.uid,
-                builder: (context, name, raw) => ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                builder: (context, name, raw) => Padding(
+                  padding: widget.padding,
+                  child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     RmSegments(
                       labels: const ['Net', 'Gross'],
@@ -312,12 +334,12 @@ class _BestBallListPageState extends State<BestBallListPage> {
                         child: Text('No handicap, played as scratch: ${bestBallScratch(standings).map(raw).join(', ')}.', style: TextStyle(color: rm.muted, fontSize: 12)),
                       ),
                   ],
+                  ),
                 ),
               );
             },
           );
         },
-      ),
     );
   }
 }

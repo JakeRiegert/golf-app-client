@@ -1,18 +1,19 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import '../best_ball_panel.dart' show RoundBestBallPanel;
+import '../best_ball_model.dart' show bestBallSetupOf;
 import '../leaderboard_model.dart';
 import '../rounds_section.dart' show playerNameOf;
 import '../side_score_model.dart' show sideFormatOn;
-import '../stableford_panel.dart' show RoundStablefordPanel;
+import '../stableford_model.dart' show stablefordSetupOf;
 import 'player_card_sheet.dart';
+import 'best_ball_card.dart' show BestBallBoard;
 import 'rm_theme.dart';
 import 'side_card.dart' show SideBoard;
+import 'stableford_card.dart' show StablefordBoard;
 
 // The Leaderboard tab: the whole field. Stroke play is drawn here, from the same standings document the server keeps
-// (gross or net, ranked, with how far each player is). On a scramble or alternate shot round the side board takes its place. The Stableford and best ball boards are still the older
-// panels, placed under it in the dark theme until they get their own design.
+// (gross or net, ranked, with how far each player is). On a scramble or alternate shot round the side board takes its place. Stableford and best ball use the same boards as their Games tab pages, under it.
 
 class LeaderboardTab extends StatefulWidget {
   const LeaderboardTab({super.key, required this.tournamentId, required this.roundId, required this.round, required this.uid});
@@ -101,11 +102,29 @@ class _LeaderboardTabState extends State<LeaderboardTab> {
             },
           ),
         if (sideRound) SideBoard(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, uid: widget.uid),
-        RoundStablefordPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
-        RoundBestBallPanel(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, myId: widget.uid),
+        if (stablefordSetupOf(widget.round) != null) ...[
+          const _Label('STABLEFORD'),
+          StablefordBoard(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, uid: widget.uid, padding: EdgeInsets.zero, compact: true),
+        ],
+        if (bestBallSetupOf(widget.round) != null) ...[
+          const _Label('BEST BALL'),
+          BestBallBoard(tournamentId: widget.tournamentId, roundId: widget.roundId, round: widget.round, uid: widget.uid, padding: EdgeInsets.zero),
+        ],
       ],
     );
   }
+}
+
+// The small heading over a game's board, once the round plays more than one.
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 22, bottom: 8),
+    child: Text(text, style: TextStyle(color: context.rm.muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+  );
 }
 
 class _Pill extends StatelessWidget {
