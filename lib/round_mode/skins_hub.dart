@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
+import '../dialog_utils.dart' show friendlyError;
 import '../skins_model.dart' show money;
 import '../skins_panel.dart' show sendCall;
 import '../skins_tracker_model.dart';
@@ -22,6 +24,9 @@ List<GroupInfo> _groupsOf(QuerySnapshot<Map<String, dynamic>>? snap) => [
     ]..sort((a, b) => a.order.compareTo(b.order));
 
 bool _playing(Map<String, dynamic> results) => results['status'] == 'live' || results['status'] == 'final';
+
+// What the Other groups list shows: the games being played, and for an organizer the ones called off too (the ones to fix).
+bool _listed(Map<String, dynamic> results, bool isAdmin) => _playing(results) || (isAdmin && results['status'] == 'calledOff');
 
 class SkinsHub extends StatelessWidget {
   const SkinsHub({super.key, required this.tournamentId, required this.roundId, required this.round, required this.uid, required this.isAdmin, required this.inRound, required this.before});
@@ -386,7 +391,7 @@ class OtherGroupsLink extends StatelessWidget {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: results.snapshots(),
       builder: (context, snap) {
-        final n = (snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]).where((d) => d.id != mineGroupId && _playing(d.data())).length;
+        final n = (snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]).where((d) => d.id != mineGroupId && _listed(d.data(), isAdmin)).length;
         if (n == 0) return const SizedBox.shrink();
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -439,7 +444,7 @@ class OtherGroupsPage extends StatelessWidget {
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: round.collection('groupSkinsResults').snapshots(),
             builder: (context, resSnap) {
-              final results = {for (final d in resSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) if (d.id != mineGroupId && _playing(d.data())) d.id: d.data()};
+              final results = {for (final d in resSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) if (d.id != mineGroupId && _listed(d.data(), isAdmin)) d.id: d.data()};
               final shown = [for (final g in groups) if (results.containsKey(g.id)) g];
               if (shown.isEmpty) return Padding(padding: const EdgeInsets.all(24), child: Text('No other games yet.', style: TextStyle(color: rm.muted)));
               return ListView(
@@ -469,6 +474,25 @@ class _GroupRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rm = context.rm;
+    final fix = isAdmin ? FixLineupRow(tournamentId: tournamentId, roundId: roundId, groupId: group.id, playerIds: group.playerIds, uid: uid) : null;
+    if (results['status'] == 'calledOff') {
+      return RmGameCard(
+        color: rm.skins,
+        title: 'GROUP ${group.order}',
+        status: 'CALLED OFF',
+        child: WithNames(
+          ids: group.playerIds,
+          uid: uid,
+          builder: (context, name, raw) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text([for (final id in group.playerIds) raw(id)].join(', '), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: rm.text, fontSize: 14)),
+              if (fix != null) ...[const SizedBox(height: 10), fix],
+            ],
+          ),
+        ),
+      );
+    }
     // Winners hole by hole for everyone; the money only for an organizer.
     final tracker = SkinsTracker.from(results, isAdmin ? results : null);
     final title = 'GROUP ${group.order} SKINS';
@@ -477,7 +501,7 @@ class _GroupRow extends StatelessWidget {
       title: 'GROUP ${group.order}',
       status: tracker.isFinal ? 'FINAL' : 'LIVE',
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => Theme(data: roundModeTheme(), child: SkinsDetailPage(tracker: tracker, uid: uid, title: title, showMoney: isAdmin)),
+        builder: (_) => Theme(data: roundModeTheme(), child: SkinsDetailPage(tracker: tracker, uid: uid, title: title, showMoney: isAdmin, footer: fix)),
       )),
       child: WithNames(
         ids: group.playerIds,
@@ -489,6 +513,137 @@ class _GroupRow extends StatelessWidget {
             Text('${tracker.totalSkins} ${tracker.totalSkins == 1 ? 'skin' : 'skins'}', style: TextStyle(color: rm.muted, fontSize: 13)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ---- fix who is in (organizer) -----------------------------------------------------------------------------------------
+
+/// The organizer's row on a group's game once it has started: put a player in or out and the game is worked out again from
+/// hole 1 (the server's fixGroupSkinsLineup). Nothing shows without a game, for a round that has ended, or for anyone else.
+class FixLineupRow extends StatelessWidget {
+  const FixLineupRow({super.key, required this.tournamentId, required this.roundId, required this.groupId, required this.playerIds, required this.uid});
+  final String tournamentId;
+  final String roundId;
+  final String groupId;
+  final List<String> playerIds;
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _resultRef(tournamentId, roundId, groupId).snapshots(),
+      builder: (context, snap) {
+        final data = snap.data?.data();
+        if (data == null || data['ended'] == true || data['status'] == 'cancelled') return const SizedBox.shrink();
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: context.rm.bg,
+            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+            builder: (_) => FixLineupSheet(tournamentId: tournamentId, roundId: roundId, groupId: groupId, playerIds: playerIds, uid: uid),
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(color: rm.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: rm.line)),
+            child: Row(
+              children: [
+                Expanded(child: Text("Fix who's in", style: TextStyle(color: rm.text, fontSize: 15, fontWeight: FontWeight.w700))),
+                Icon(Icons.chevron_right, color: rm.muted, size: 20),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+DocumentReference<Map<String, dynamic>> _resultRef(String tournamentId, String roundId, String groupId) =>
+    FirebaseFirestore.instance.collection('tournaments').doc(tournamentId).collection('rounds').doc(roundId).collection('groupSkinsResults').doc(groupId);
+
+class FixLineupSheet extends StatefulWidget {
+  const FixLineupSheet({super.key, required this.tournamentId, required this.roundId, required this.groupId, required this.playerIds, required this.uid});
+  final String tournamentId;
+  final String roundId;
+  final String groupId;
+  final List<String> playerIds;
+  final String uid;
+
+  @override
+  State<FixLineupSheet> createState() => _FixLineupSheetState();
+}
+
+class _FixLineupSheetState extends State<FixLineupSheet> {
+  // The player whose change is on its way; the sheet waits for it so two taps cannot cross.
+  String? _busy;
+  String? _error;
+
+  Future<void> _set(String playerId, bool value) async {
+    setState(() {
+      _busy = playerId;
+      _error = null;
+    });
+    try {
+      await FirebaseFunctions.instanceFor(region: 'us-central1')
+          .httpsCallable('fixGroupSkinsLineup')
+          .call({'tournamentId': widget.tournamentId, 'roundId': widget.roundId, 'groupId': widget.groupId, 'playerId': playerId, 'in': value});
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) setState(() => _error = friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return SafeArea(
+      child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: _resultRef(widget.tournamentId, widget.roundId, widget.groupId).snapshots(),
+        builder: (context, snap) {
+          final data = snap.data?.data() ?? const <String, dynamic>{};
+          final entrants = (data['entrants'] as Map?) ?? const {};
+          final ids = [...widget.playerIds, for (final m in (data['members'] as List?) ?? const []) if (!widget.playerIds.contains('$m')) '$m'];
+          bool isIn(String id) => (entrants[id] as Map?)?['in'] == true;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text("FIX WHO'S IN", style: TextStyle(color: rm.skins, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+                const SizedBox(height: 6),
+                WithNames(
+                  ids: ids,
+                  uid: widget.uid,
+                  builder: (context, name, raw) => Column(
+                    children: [
+                      for (final id in ids)
+                        Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: rm.line))),
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(raw(id), style: TextStyle(color: rm.text, fontSize: 15), overflow: TextOverflow.ellipsis)),
+                              SkinsAnswerChip(label: 'In', filled: isIn(id), onTap: _busy != null || isIn(id) ? null : () => _set(id, true)),
+                              const SizedBox(width: 8),
+                              SkinsAnswerChip(label: 'Out', filled: !isIn(id), onTap: _busy != null || !isIn(id) ? null : () => _set(id, false)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: TextStyle(color: rm.bogey, fontSize: 13))),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

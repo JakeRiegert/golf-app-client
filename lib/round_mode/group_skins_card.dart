@@ -8,7 +8,7 @@ import '../skins_tracker_model.dart';
 import 'blocks.dart';
 import 'rm_theme.dart';
 import 'skins_card.dart' show SkinsFolded;
-import 'skins_hub.dart' show OtherGroupsLink;
+import 'skins_hub.dart' show FixLineupRow, OtherGroupsLink;
 
 // A playing group's own skins game on the Games tab. Five stages, one card each: no game yet (Set up), answering (in or
 // out, who has answered, the terms), locked (entries are in, waiting for scores), live and final (the same money tracker
@@ -245,14 +245,36 @@ class _GroupSkinsCardState extends State<GroupSkinsCard> {
         final data = snap.data?.data();
         Widget note(String status, String text) => RmGameCard(color: rm.skins, title: widget.label, status: status, child: Text(text, style: TextStyle(color: rm.muted, fontSize: 14)));
         if (data == null) return note('LOCKED', 'Entries are in. Results come with the next scores.');
-        if (data['status'] == 'calledOff') return note('CALLED OFF', 'Fewer than two players were in. Nobody owes anything.');
+        if (data['status'] == 'calledOff') {
+          return RmGameCard(
+            color: rm.skins,
+            title: widget.label,
+            status: 'CALLED OFF',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Fewer than two players were in. Nobody owes anything.', style: TextStyle(color: rm.muted, fontSize: 14)),
+                if (widget.isAdmin) ...[const SizedBox(height: 10), FixLineupRow(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: widget.groupId, playerIds: widget.playerIds, uid: widget.uid)],
+              ],
+            ),
+          );
+        }
         if (data['status'] == 'cancelled') return note('CANCELLED', 'Entries returned.');
         return SkinsFolded(
           tracker: SkinsTracker.from(data, data),
           uid: widget.uid,
           showMoney: true,
           label: widget.label,
-          footer: OtherGroupsLink(tournamentId: widget.tournamentId, roundId: widget.roundId, uid: widget.uid, isAdmin: widget.isAdmin, mineGroupId: widget.groupId),
+          footer: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.isAdmin) ...[
+                FixLineupRow(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: widget.groupId, playerIds: widget.playerIds, uid: widget.uid),
+                const SizedBox(height: 10),
+              ],
+              OtherGroupsLink(tournamentId: widget.tournamentId, roundId: widget.roundId, uid: widget.uid, isAdmin: widget.isAdmin, mineGroupId: widget.groupId),
+            ],
+          ),
         );
       },
     );
