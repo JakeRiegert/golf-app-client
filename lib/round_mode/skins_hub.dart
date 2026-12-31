@@ -578,6 +578,38 @@ class FixLineupSheet extends StatefulWidget {
   State<FixLineupSheet> createState() => _FixLineupSheetState();
 }
 
+/// The rows of the sheet: a name with In and Out. Pure (no Firebase) so it can be tested; `busy` blocks every tap while a change is on its way.
+class FixLineupRows extends StatelessWidget {
+  const FixLineupRows({super.key, required this.ids, required this.nameOf, required this.isIn, required this.busy, required this.onSet});
+  final List<String> ids;
+  final String Function(String id) nameOf;
+  final bool Function(String id) isIn;
+  final bool busy;
+  final void Function(String id, bool value) onSet;
+
+  @override
+  Widget build(BuildContext context) {
+    final rm = context.rm;
+    return Column(
+      children: [
+        for (final id in ids)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: rm.line))),
+            child: Row(
+              children: [
+                Expanded(child: Text(nameOf(id), style: TextStyle(color: rm.text, fontSize: 15), overflow: TextOverflow.ellipsis)),
+                SkinsAnswerChip(label: 'In', filled: isIn(id), onTap: busy || isIn(id) ? null : () => onSet(id, true)),
+                const SizedBox(width: 8),
+                SkinsAnswerChip(label: 'Out', filled: !isIn(id), onTap: busy || !isIn(id) ? null : () => onSet(id, false)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _FixLineupSheetState extends State<FixLineupSheet> {
   // The player whose change is on its way; the sheet waits for it so two taps cannot cross.
   String? _busy;
@@ -621,23 +653,7 @@ class _FixLineupSheetState extends State<FixLineupSheet> {
                 WithNames(
                   ids: ids,
                   uid: widget.uid,
-                  builder: (context, name, raw) => Column(
-                    children: [
-                      for (final id in ids)
-                        Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: rm.line))),
-                          child: Row(
-                            children: [
-                              Expanded(child: Text(raw(id), style: TextStyle(color: rm.text, fontSize: 15), overflow: TextOverflow.ellipsis)),
-                              SkinsAnswerChip(label: 'In', filled: isIn(id), onTap: _busy != null || isIn(id) ? null : () => _set(id, true)),
-                              const SizedBox(width: 8),
-                              SkinsAnswerChip(label: 'Out', filled: !isIn(id), onTap: _busy != null || !isIn(id) ? null : () => _set(id, false)),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
+                  builder: (context, name, raw) => FixLineupRows(ids: ids, nameOf: raw, isIn: isIn, busy: _busy != null, onSet: _set),
                 ),
                 if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: TextStyle(color: rm.bogey, fontSize: 13))),
               ],
