@@ -501,7 +501,7 @@ class _GroupRow extends StatelessWidget {
       title: 'GROUP ${group.order}',
       status: tracker.isFinal ? 'FINAL' : 'LIVE',
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => Theme(data: roundModeTheme(), child: SkinsDetailPage(tracker: tracker, uid: uid, title: title, showMoney: isAdmin, footer: fix)),
+        builder: (_) => Theme(data: roundModeTheme(), child: SkinsDetailPage(tracker: tracker, uid: uid, title: title, showMoney: isAdmin, header: fix)),
       )),
       child: WithNames(
         ids: group.playerIds,

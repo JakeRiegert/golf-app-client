@@ -66,9 +66,11 @@ class SkinsGame extends StatelessWidget {
 }
 
 class SkinsFolded extends StatelessWidget {
-  const SkinsFolded({super.key, required this.tracker, required this.uid, this.tournamentId, this.roundId, this.round, this.showMoney = false, this.label = 'SKINS', this.footer});
+  const SkinsFolded({super.key, required this.tracker, required this.uid, this.tournamentId, this.roundId, this.round, this.showMoney = false, this.label = 'SKINS', this.footer, this.header});
   // Shown at the bottom of the detail screen (a group game links to the other groups there).
   final Widget? footer;
+  // Shown at the top of the detail screen, above the holes (an organizer's Fix who's in).
+  final Widget? header;
   // The game's name in the title: SKINS for the field, GROUP SKINS for a group's own game.
   final String label;
   final SkinsTracker tracker;
@@ -91,7 +93,7 @@ class SkinsFolded extends StatelessWidget {
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => Theme(
           data: roundModeTheme(),
-          child: SkinsDetailPage(tracker: t, uid: uid, title: title, tournamentId: tournamentId, roundId: roundId, round: round, showMoney: showMoney, footer: footer),
+          child: SkinsDetailPage(tracker: t, uid: uid, title: title, tournamentId: tournamentId, roundId: roundId, round: round, showMoney: showMoney, footer: footer, header: header),
         ),
       )),
       child: WithNames(
@@ -454,8 +456,9 @@ Future<List<EventRound>> loadEventRounds(String tournamentId, {required bool sho
 }
 
 class SkinsDetailPage extends StatefulWidget {
-  const SkinsDetailPage({super.key, required this.tracker, required this.uid, required this.title, this.tournamentId, this.roundId, this.round, this.showMoney = false, this.footer});
+  const SkinsDetailPage({super.key, required this.tracker, required this.uid, required this.title, this.tournamentId, this.roundId, this.round, this.showMoney = false, this.footer, this.header});
   final Widget? footer;
+  final Widget? header;
   final SkinsTracker tracker;
   final String uid;
   final String title;
@@ -496,6 +499,7 @@ class _SkinsDetailPageState extends State<SkinsDetailPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
         children: [
+          if (widget.header != null && !_event) Padding(padding: const EdgeInsets.only(bottom: 12), child: widget.header!),
           if (_canEvent)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

@@ -265,16 +265,9 @@ class _GroupSkinsCardState extends State<GroupSkinsCard> {
           uid: widget.uid,
           showMoney: true,
           label: widget.label,
-          footer: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.isAdmin) ...[
-                FixLineupRow(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: widget.groupId, playerIds: widget.playerIds, uid: widget.uid),
-                const SizedBox(height: 10),
-              ],
-              OtherGroupsLink(tournamentId: widget.tournamentId, roundId: widget.roundId, uid: widget.uid, isAdmin: widget.isAdmin, mineGroupId: widget.groupId),
-            ],
-          ),
+          // The organizer's fix sits above the holes, where a called-off game is found without scrolling past 18 rows.
+          header: widget.isAdmin ? FixLineupRow(tournamentId: widget.tournamentId, roundId: widget.roundId, groupId: widget.groupId, playerIds: widget.playerIds, uid: widget.uid) : null,
+          footer: OtherGroupsLink(tournamentId: widget.tournamentId, roundId: widget.roundId, uid: widget.uid, isAdmin: widget.isAdmin, mineGroupId: widget.groupId),
         );
       },
     );

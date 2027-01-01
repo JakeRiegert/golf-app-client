@@ -139,5 +139,23 @@ void main() {
       expect(find.text('+\$11'), findsWidgets);
       expect(find.text('HOLE BY HOLE'), findsOneWidget);
     });
+
+    testWidgets('a header sits above the holes and a footer below them', (tester) async {
+      tester.view.physicalSize = const Size(375, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final t = SkinsTracker.from(field(), money());
+      await tester.pumpWidget(MaterialApp(
+        theme: roundModeTheme(),
+        home: SkinsDetailPage(tracker: t, uid: 'jake', title: 'GROUP SKINS', header: const Text('THE HEADER'), footer: const Text('THE FOOTER')),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final header = tester.getTopLeft(find.text('THE HEADER')).dy;
+      final holes = tester.getTopLeft(find.text('HOLE BY HOLE')).dy;
+      final footer = tester.getTopLeft(find.text('THE FOOTER')).dy;
+      expect(header, lessThan(holes));
+      expect(footer, greaterThan(holes));
+    });
   });
 }
