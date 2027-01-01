@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'firebase_options.dart';
 import 'home_screen.dart';
+import 'setup/setup_theme.dart';
 import 'sign_in_screen.dart';
 
 // Run with --dart-define=USE_EMULATORS=true to talk to the local Firebase emulators (Auth,
@@ -43,7 +44,8 @@ class GolfApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Golf Live Scoring',
-      theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
+      // One look for the whole app: round mode's dark theme with the setup screens' fields, buttons and sheets.
+      theme: setupTheme(),
       // Inside the app (not around it) so the banner has a Directionality ancestor.
       builder: (context, child) => useEmulators
           ? Banner(

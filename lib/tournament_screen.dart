@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 import 'follow_button.dart';
 import 'money_board_panel.dart';
 import 'players_section.dart';
-import 'rounds_section.dart';
-import 'score_section.dart';
+import 'setup/trip_hub.dart';
 import 'share_helper.dart';
-import 'skins_plan_panel.dart';
 import 'slow_load.dart';
 import 'spectator_rounds.dart';
 import 'teams_section.dart';
@@ -148,53 +146,7 @@ class _TournamentView extends StatelessWidget {
   }
 
   Widget _member(BuildContext context, Map<String, dynamic> data, {required bool isAdmin, required bool started}) {
-    return DefaultTabController(
-          length: 5,
-          child: Scaffold(
-            appBar: AppBar(
-              title: Text('${data['name']}', overflow: TextOverflow.ellipsis),
-              bottom: const TabBar(
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                tabs: [
-                  Tab(text: 'Overview'),
-                  Tab(text: 'Teams'),
-                  Tab(text: 'Players'),
-                  Tab(text: 'Rounds'),
-                  Tab(text: 'Score'),
-                ],
-              ),
-            ),
-            body: TabBarView(
-              children: [
-                _Page(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SkinsNotices(tournamentId: tournamentId, uid: uid),
-                      TournamentOverview(tournamentId: tournamentId, uid: uid, data: data),
-                      if (isAdmin) SkinsPlanCard(tournamentId: tournamentId, data: data),
-                      MoneyBoardPanel(tournamentId: tournamentId, uid: uid, isAdmin: isAdmin, moneyPublic: data['skinsMoneyPublic'] == true),
-                    ],
-                  ),
-                ),
-                _Page(child: TeamsSection(tournamentId: tournamentId, canEdit: isAdmin)),
-                _Page(
-                  child: PlayersSection(
-                    tournamentId: tournamentId,
-                    uid: uid,
-                    canEdit: isAdmin,
-                    started: started,
-                    organizerId: data['organizerId'] as String?,
-                    coAdminId: data['coAdminId'] as String?,
-                  ),
-                ),
-                _Page(child: RoundsSection(tournamentId: tournamentId, uid: uid, canEdit: isAdmin)),
-                _Page(child: ScoreSection(tournamentId: tournamentId, uid: uid, isAdmin: isAdmin)),
-              ],
-            ),
-          ),
-        );
+    return TripHub(tournamentId: tournamentId, uid: uid, data: data, isAdmin: isAdmin, started: started);
   }
 }
 

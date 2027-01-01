@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 
 import 'dialog_utils.dart';
 import 'tournament_screen.dart';
-import 'tournaments_panel.dart';
+import 'setup/tournaments_home.dart';
 import 'watch_link.dart';
 
-// Signed-in home, in two pages (bottom tabs): the tournaments you are on the roster of, and your
+// Signed-in home, in two pages: the tournaments you are on the roster of (the avatar opens the other page), and your
 // profile. Each tournament then opens its own pages (Overview, Teams, Players, Rounds).
 //
 // On arrival this calls the upsertPlayerProfile Cloud Function once (creating or touching this user's
@@ -196,25 +196,32 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_tab == 0) {
+      return Scaffold(
+        body: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                stream: _profileDoc.snapshots(),
+                builder: (context, snap) => TournamentsHome(
+                  uid: widget.user.uid,
+                  displayName: ((snap.data?.data()?['displayName'] as String?) ?? widget.user.displayName ?? widget.user.email ?? '').trim(),
+                  onProfile: () => setState(() => _tab = 1),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
-      appBar: AppBar(title: Text(_tab == 0 ? 'Tournaments' : 'Profile')),
-      body: _tab == 0 ? _page(TournamentsPanel(uid: widget.user.uid)) : _page(_profile(context)),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.emoji_events_outlined),
-            selectedIcon: Icon(Icons.emoji_events),
-            label: 'Tournaments',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Profile',
-          ),
-        ],
+      appBar: AppBar(
+        leading: IconButton(icon: const Icon(Icons.arrow_back_ios_new, size: 20), onPressed: () => setState(() => _tab = 0)),
+        title: const Text('Profile'),
       ),
+      body: _page(_profile(context)),
     );
   }
 }
