@@ -126,9 +126,24 @@ class _RoundTeamPointsPanelState extends State<RoundTeamPointsPanel> {
   bool _busy = false;
 
   Future<void> _edit() async {
+    // A round that has not set how many scores count starts at the smallest team's size.
+    final saved = ((widget.round['teamPoints'] as Map?)?['aggregate'] as Map?)?['count'] is num;
+    int? startCount;
+    if (!saved) {
+      try {
+        final roster = await FirebaseFirestore.instance.collection('tournaments').doc(widget.tournamentId).collection('players').get();
+        final sizes = <String, int>{};
+        for (final d in roster.docs) {
+          final team = d.data()['teamId'];
+          if (team is String && d.data()['withdrawn'] != true) sizes[team] = (sizes[team] ?? 0) + 1;
+        }
+        startCount = defaultTeamCount(sizes.values);
+      } catch (_) {}
+    }
+    if (!mounted) return;
     final values = await showDialog<Map<String, Object?>>(
       context: context,
-      builder: (_) => _TeamPointsDialog(source: sourceOf(widget.round), aggregate: aggregateSetupOf(widget.round), matchOn: widget.round['match'] is Map && (widget.round['match'] as Map)['enabled'] == true),
+      builder: (_) => _TeamPointsDialog(source: sourceOf(widget.round), aggregate: aggregateSetupOf(widget.round), startCount: startCount, matchOn: widget.round['match'] is Map && (widget.round['match'] as Map)['enabled'] == true),
     );
     if (values == null || !mounted) return;
     setState(() => _busy = true);
@@ -170,10 +185,12 @@ class _RoundTeamPointsPanelState extends State<RoundTeamPointsPanel> {
 }
 
 class _TeamPointsDialog extends StatefulWidget {
-  const _TeamPointsDialog({required this.source, required this.aggregate, required this.matchOn});
+  const _TeamPointsDialog({required this.source, required this.aggregate, required this.matchOn, this.startCount});
 
   final String source;
   final AggregateSetup aggregate;
+  // Where the count box starts when the round has none saved; null keeps the saved or built-in number.
+  final int? startCount;
   final bool matchOn;
 
   @override
@@ -182,7 +199,7 @@ class _TeamPointsDialog extends StatefulWidget {
 
 class _TeamPointsDialogState extends State<_TeamPointsDialog> {
   late String _source = widget.source;
-  late int _count = widget.aggregate.count.clamp(1, 12);
+  late int _count = (widget.startCount ?? widget.aggregate.count).clamp(1, 12);
   late bool _net = widget.aggregate.net;
   late bool _stableford = widget.aggregate.stableford;
   late final TextEditingController _places = TextEditingController(text: placesText(widget.aggregate.places));

@@ -169,4 +169,15 @@ void aggregateFormatTests() {
     expect(sf.stableford, true);
     expect(aggregateLine(sf), "Each team's best 3 Stableford totals added up, highest wins. 1st place gets 1.");
   });
+
+  test('the count box starts at the smallest team\'s size', () {
+    expect(defaultTeamCount([4, 4]), 4);
+    expect(defaultTeamCount([4, 3, 4]), 3);
+    expect(defaultTeamCount([2, 5]), 2);
+    // Teams with nobody on them are ignored, and with nothing to go on it stays at 4.
+    expect(defaultTeamCount([0, 3]), 3);
+    expect(defaultTeamCount(const <int>[]), 4);
+    // Never past the box's own range.
+    expect(defaultTeamCount([20, 30]), 12);
+  });
 }

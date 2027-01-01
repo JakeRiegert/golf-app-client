@@ -105,6 +105,14 @@ AggregateSetup aggregateSetupOf(Map<String, dynamic>? round) {
   );
 }
 
+/// What to start the "how many of a team's scores count" box at when the round has not set one: the size of the smallest team,
+/// so no team is charged a missing player's worst score. Teams with nobody on them are ignored; 4 when there is nothing to go on.
+int defaultTeamCount(Iterable<int> teamSizes) {
+  final sizes = teamSizes.where((n) => n > 0);
+  if (sizes.isEmpty) return 4;
+  return sizes.reduce((a, b) => a < b ? a : b).clamp(1, 12);
+}
+
 String placesText(List<num> places) => places.map(pointsText).join(', ');
 
 /// "2, 1" or "2 1" into places; null when it is not a sensible list (1 to 8 numbers, halves only, never going up).
