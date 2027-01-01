@@ -507,6 +507,7 @@ class _Guide extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(child: Text(g.label, style: TextStyle(color: toneColor(rm, g.tone), fontSize: 13))),
+                  const SizedBox(width: 12),
                   Text('${g.points}', style: TextStyle(color: toneColor(rm, g.tone), fontSize: 14, fontWeight: FontWeight.w800)),
                 ],
               ),

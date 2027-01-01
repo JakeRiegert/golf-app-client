@@ -232,6 +232,51 @@ void main() {
     expect(dedupeGroupSkinsNotes([note('a', 'dana'), plain], me: 'dana').map((e) => e.id), ['a', 'p']);
   });
 
+  test('new terms and Fix who is in write one note per player, and an organizer reads each change once', () {
+    final at = DateTime(2026, 12, 31, 9, 30);
+    FeedEvent cleared(String id, String target, {num entry = 3, DateTime? when}) => FeedEvent.fromMap(id, {
+          'type': 'group_skins_answers_cleared',
+          'actorId': 'jake',
+          'targetPlayerId': target,
+          'at': when ?? at,
+          'data': {'roundId': 'r1', 'number': 1, 'groupId': 'g2', 'entry': entry, 'off': false},
+        });
+    // Four players in the other group were each told; the organizer (not one of them) can read all four.
+    final four = [cleared('a', 'pat'), cleared('b', 'kim'), cleared('c', 'lee'), cleared('d', 'max')];
+    expect(dedupeGroupSkinsNotes(four, me: 'jake').map((e) => e.id), ['a']);
+    // A player reads only their own.
+    expect(dedupeGroupSkinsNotes([four[1]], me: 'kim').map((e) => e.id), ['b']);
+    // A later change to the terms is a different note.
+    final later = cleared('e', 'pat', entry: 4, when: DateTime(2026, 12, 31, 9, 40));
+    expect(dedupeGroupSkinsNotes([...four, later], me: 'jake').map((e) => e.id), ['a', 'e']);
+    // The organizer reads it as being about somebody else's group, never as "your group".
+    expect(describeEvent(four.first, name, me: 'jake'), "You changed a group's skins for Round 1 to a \$3 entry, so its players answer in or out again.");
+    expect(describeEvent(four.first, name, me: 'pat'), "Jake changed your group's skins for Round 1 to a \$3 entry, so answer in or out again.");
+    final off = FeedEvent.fromMap('o', {'type': 'group_skins_answers_cleared', 'actorId': 'jake', 'targetPlayerId': 'pat', 'at': at, 'data': {'roundId': 'r1', 'number': 1, 'groupId': 'g2', 'off': true}});
+    expect(describeEvent(off, name, me: 'jake'), "You turned off a group's skins for Round 1, so its players' answers are gone.");
+
+    // Fix who's in: everyone who was in the game is told the same sentence; the organizer in that group keeps their own.
+    FeedEvent fixed(String id, String target) => FeedEvent.fromMap(id, {
+          'type': 'group_skins_lineup_fixed',
+          'actorId': 'jake',
+          'targetPlayerId': target,
+          'at': at,
+          'data': {'roundId': 'r1', 'number': 1, 'groupId': 'g1', 'playerId': 'sam', 'in': false},
+        });
+    final fixes = [fixed('x', 'alex'), fixed('y', 'jake'), fixed('z', 'sam')];
+    expect(dedupeGroupSkinsNotes(fixes, me: 'jake').map((e) => e.id), ['y']);
+    expect(dedupeGroupSkinsNotes(fixes, me: 'owner').map((e) => e.id), ['x']);
+    // Putting the same player back in is a separate change.
+    final back = FeedEvent.fromMap('w', {
+      'type': 'group_skins_lineup_fixed',
+      'actorId': 'jake',
+      'targetPlayerId': 'jake',
+      'at': DateTime(2026, 12, 31, 9, 45),
+      'data': {'roundId': 'r1', 'number': 1, 'groupId': 'g1', 'playerId': 'sam', 'in': true},
+    });
+    expect(dedupeGroupSkinsNotes([...fixes, back], me: 'jake').map((e) => e.id), ['y', 'w']);
+  });
+
   test('times read as today, yesterday or a date', () {
     final now = DateTime(2026, 12, 12, 17, 0);
     expect(whenText(DateTime(2026, 12, 12, 16, 31), now), 'Today 4:31 pm');

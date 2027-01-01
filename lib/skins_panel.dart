@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'dialog_utils.dart';
 import 'rounds_section.dart' show playerNameOf;
+import 'side_score_model.dart' show sideFormatOn;
 import 'skins_model.dart';
 
 // Field skins on a round (debug harness, throwaway UI): setup, in or out, the Start screen and the results. The server
@@ -103,7 +104,8 @@ class _SkinsPanelState extends State<SkinsPanel> {
     final status = (widget.round['status'] as String?) ?? 'scheduled';
     final enabled = _skins['enabled'] == true;
     if (!enabled) {
-      if (!widget.canEdit || status != 'scheduled') return const SizedBox.shrink();
+      // A scramble or alternate shot round has no individual scores, so there is nothing to offer skins on.
+      if (!widget.canEdit || status != 'scheduled' || sideFormatOn(widget.round)) return const SizedBox.shrink();
       return Align(
         alignment: Alignment.centerLeft,
         child: TextButton.icon(

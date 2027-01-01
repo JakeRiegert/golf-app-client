@@ -199,7 +199,7 @@ class _Tabs extends StatelessWidget {
         unselectedLabelStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.3),
         labelPadding: const EdgeInsets.symmetric(horizontal: 2),
         padding: const EdgeInsets.symmetric(horizontal: 4),
-        tabs: [for (final l in labels) Tab(text: l)],
+        tabs: [for (final l in labels) Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text(l, maxLines: 1, softWrap: false)))],
       ),
     );
   }

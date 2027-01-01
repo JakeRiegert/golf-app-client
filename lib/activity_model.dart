@@ -85,19 +85,34 @@ List<FeedEvent> mergeEvents(Iterable<List<FeedEvent>> lists) {
   return all;
 }
 
-/// A correction that moves group skins writes one note for each player it moved, and every note reads the same. A
-/// reader who can see more than one of them (an organizer, or someone who is both) would read the same line twice, so
-/// only one of each is kept: the one addressed to [me] when there is one.
+/// Group skins changes write one note for each player they touch, and every note reads the same: a correction that
+/// moves a skin, new terms that clear everyone's answer, an organizer putting a player in or out after the group teed
+/// off. A reader who can see more than one of them (an organizer, or someone who is both) would read the same line
+/// several times, so only one of each is kept: the one addressed to [me] when there is one.
 List<FeedEvent> dedupeGroupSkinsNotes(List<FeedEvent> events, {String? me}) {
+  String? keyOf(FeedEvent e) {
+    final d = e.data;
+    final at = e.at?.millisecondsSinceEpoch;
+    switch (e.type) {
+      case 'group_skins_moved':
+        return '${e.type}|${d['roundId']}|${d['hole']}|${d['correctedPlayerId']}|${e.actorId}|$at';
+      case 'group_skins_answers_cleared':
+        return '${e.type}|${d['roundId']}|${d['groupId']}|${d['off']}|${d['entry']}|${e.actorId}|$at';
+      case 'group_skins_lineup_fixed':
+        return '${e.type}|${d['roundId']}|${d['groupId']}|${d['playerId']}|${d['in']}|${e.actorId}|$at';
+    }
+    return null;
+  }
+
   final kept = <String, FeedEvent>{};
   for (final e in events) {
-    if (e.type != 'group_skins_moved') continue;
-    final key = '${e.data['roundId']}|${e.data['hole']}|${e.data['correctedPlayerId']}|${e.actorId}|${e.at?.millisecondsSinceEpoch}';
+    final key = keyOf(e);
+    if (key == null) continue;
     final have = kept[key];
     if (have == null || (e.targetPlayerId == me && have.targetPlayerId != me)) kept[key] = e;
   }
   final keep = kept.values.map((e) => e.id).toSet();
-  return [for (final e in events) if (e.type != 'group_skins_moved' || keep.contains(e.id)) e];
+  return [for (final e in events) if (keyOf(e) == null || keep.contains(e.id)) e];
 }
 
 String _number(Object? value) {
@@ -266,9 +281,12 @@ String describeEvent(FeedEvent e, String Function(String id) name, {String? me})
     case 'skins_entry_set':
       return '$actor put $target ${e.data['in'] == true ? 'in' : 'out of'} ${e.data['groupId'] == null ? 'skins' : (e.targetPlayerId == me ? "your group's skins" : "their group's skins")} for $round.';
     case 'group_skins_answers_cleared':
-      if (e.data['off'] == true) return '$actor turned off your group\'s skins for $round, so your answer is gone.';
+      // Addressed to a player. An organizer who reads it without being that player is told it in the third person.
+      final mineCleared = e.targetPlayerId == me;
+      if (e.data['off'] == true) return mineCleared ? '$actor turned off your group\'s skins for $round, so your answer is gone.' : '$actor turned off a group\'s skins for $round, so its players\' answers are gone.';
       final clearedEntry = e.data['entry'];
-      return '$actor changed your group\'s skins for $round${clearedEntry is num ? ' to a ${money((clearedEntry * 100).round())} entry' : ''}, so answer in or out again.';
+      final clearedTerms = clearedEntry is num ? ' to a ${money((clearedEntry * 100).round())} entry' : '';
+      return mineCleared ? '$actor changed your group\'s skins for $round$clearedTerms, so answer in or out again.' : '$actor changed a group\'s skins for $round$clearedTerms, so its players answer in or out again.';
     case 'group_skins_lineup_fixed':
       return '$actor put ${whom('${e.data['playerId']}')} ${e.data['in'] == true ? 'in' : 'out of'} ${e.targetPlayerId == me ? 'your group\'s skins' : 'their group\'s skins'} for $round. The game is worked out again from hole 1.';
     case 'group_skins_moved':

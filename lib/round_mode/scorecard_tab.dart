@@ -160,6 +160,9 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
   String? _groupId;
   int? _hole;
   final Map<String, int> _draft = {}; // '$playerId|$hole' -> the number stepped to, before Save
+  // '$playerId|$hole' -> when this phone sent a Pickup. Save hole leaves a player alone for a few seconds after it, even if the
+  // pickup has not come back from the server yet, so a quick Save can never write the expected score over it.
+  final Map<String, int> _pickupSent = {};
 
   int get _firstHole => (widget.round['firstHole'] as num?)?.toInt() ?? 1;
   int get _holesPlanned => (widget.round['holesPlanned'] as num?)?.toInt() ?? 18;
@@ -221,6 +224,11 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
           if (mounted) showErrorMessage(context, 'Could not save that score: $e');
         });
     _draft.remove('$playerId|$hole');
+    if (kind == 'pickup') {
+      _pickupSent['$playerId|$hole'] = time;
+    } else {
+      _pickupSent.remove('$playerId|$hole');
+    }
   }
 
   // The official scores with this phone's not-yet-processed submissions laid over them (the newest phone time wins, as on the server).
@@ -415,7 +423,10 @@ class _HoleTabState extends State<HoleTab> with AutomaticKeepAliveClientMixin {
                   noteGood: missing.isEmpty,
                   onSave: () => setState(() {
                     final complete = missing.isEmpty;
+                    final now = DateTime.now().millisecondsSinceEpoch;
                     for (final p in changed) {
+                      final sent = _pickupSent['$p|$hole'];
+                      if (sent != null && now - sent < 15000 && _draft['$p|$hole'] == null) continue;
                       _save(p, group.id, hole, _draft['$p|$hole'] ?? _expectedFor(p, hole)!, 'played');
                     }
                     final i = holes.indexOf(hole);

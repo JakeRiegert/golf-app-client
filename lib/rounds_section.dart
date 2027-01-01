@@ -888,7 +888,7 @@ class _GroupTile extends StatelessWidget {
               child: Text(((data['teamSides'] as List).length >= 4) ? 'Match play: side 1 plays side 2, side 3 plays side 4.' : 'Match play: side 1 plays side 2.', style: Theme.of(context).textTheme.bodySmall),
             ),
           // A group's own skins game: the people in the group, and the organizers, see and answer it.
-          if ((mine || canEdit) && round['status'] != 'cancelled')
+          if ((mine || canEdit) && round['status'] != 'cancelled' && (!sideFormatOn(round) || round['hasGroupSkins'] == true))
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: GroupSkinsPanel(

@@ -41,7 +41,8 @@ class GamesTab extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
         CupGame(tournamentId: tournamentId, uid: uid, isAdmin: isAdmin, spectator: !inRound && !isAdmin),
-        if (skinsOn || inRound || isAdmin)
+        // A scramble or alternate shot round has no skins (or group skins) to set up or show, unless it was switched on earlier.
+        if (skinsOn || (!sideIsOn && (inRound || isAdmin)))
           SkinsHub(
             tournamentId: tournamentId,
             roundId: roundId,
