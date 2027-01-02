@@ -243,6 +243,8 @@ class _PlayerRowState extends State<_PlayerRow> {
   );
 
   String? _handicapError;
+  // True right after a typed handicap was sent: shows a small tick instead of asking anyone to press one.
+  bool _handicapSaved = false;
 
   static String _handicapText(Object? value) => value is num ? '$value' : '';
 
@@ -253,6 +255,12 @@ class _PlayerRowState extends State<_PlayerRow> {
       _handicap.text = _handicapText(widget.data['handicap']);
       _handicapError = null;
     }
+  }
+
+  // A typed handicap saves when the box loses focus (tapping elsewhere, another tab, back) or on Done; nothing to press.
+  void _saveIfChanged() {
+    if (_handicap.text.trim() == _handicapText(widget.data['handicap'])) return;
+    _saveHandicap();
   }
 
   @override
@@ -269,7 +277,10 @@ class _PlayerRowState extends State<_PlayerRow> {
       setState(() => _handicapError = parsed.error);
       return;
     }
-    setState(() => _handicapError = null);
+    setState(() {
+      _handicapError = null;
+      _handicapSaved = true;
+    });
     final value = parsed.value;
     if (widget.canEdit) {
       widget.onAdminHandicap(value);
@@ -389,15 +400,24 @@ class _PlayerRowState extends State<_PlayerRow> {
               Expanded(
                 flex: 2,
                 child: canEditHandicap
-                    ? TextField(
+                    ? Focus(
+                        onFocusChange: (has) {
+                          if (!has && !widget.busy) _saveIfChanged();
+                        },
+                        child: TextField(
                         controller: _handicap,
+                        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                        textInputAction: TextInputAction.done,
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                           signed: true,
                         ),
                         onChanged: (_) {
-                          if (_handicapError != null) {
-                            setState(() => _handicapError = null);
+                          if (_handicapError != null || _handicapSaved) {
+                            setState(() {
+                              _handicapError = null;
+                              _handicapSaved = false;
+                            });
                           }
                         },
                         decoration: InputDecoration(
@@ -406,14 +426,11 @@ class _PlayerRowState extends State<_PlayerRow> {
                           errorMaxLines: 3,
                           isDense: true,
                           border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            icon: const Icon(Icons.check, size: 18),
-                            tooltip: 'Save handicap',
-                            onPressed: widget.busy ? null : _saveHandicap,
-                          ),
+                          suffixIcon: _handicapSaved ? Icon(Icons.check_circle, size: 18, color: theme.colorScheme.primary) : null,
                         ),
                         onSubmitted: (_) =>
                             widget.busy ? null : _saveHandicap(),
+                      ),
                       )
                     : Text(
                         'HCP ${handicap is num ? handicap : '-'}'

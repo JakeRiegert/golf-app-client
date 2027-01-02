@@ -3,6 +3,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import 'dialog_utils.dart';
+import 'setup/team_colors.dart';
 
 // Debug-harness slice for teams inside one tournament: a live list read from Firestore, an
 // "add team" row (createTeams) and a rename dialog (updateTeam). Only the tournament's
@@ -26,7 +27,9 @@ class TeamsSection extends StatefulWidget {
 
 class _TeamsSectionState extends State<TeamsSection> {
   final _name = TextEditingController();
-  final _color = TextEditingController();
+  // The colour picked for the next team; null means "the first colour no team has".
+  String? _picked;
+  List<String?> _used = const [];
   bool _busy = false;
   String? _error;
 
@@ -42,7 +45,6 @@ class _TeamsSectionState extends State<TeamsSection> {
   @override
   void dispose() {
     _name.dispose();
-    _color.dispose();
     super.dispose();
   }
 
@@ -63,19 +65,42 @@ class _TeamsSectionState extends State<TeamsSection> {
     }
   }
 
-  Future<void> _addTeam() => _run(() async {
+  Future<void> _addTeam(String color) => _run(() async {
     await _functions.httpsCallable('createTeams').call({
       'tournamentId': widget.tournamentId,
       'teams': [
         {
           'name': _name.text,
-          if (_color.text.trim().isNotEmpty) 'color': _color.text.trim(),
+          'color': color,
         },
       ],
     });
     _name.clear();
-    _color.clear();
+    setState(() => _picked = null);
   });
+
+  // Tap a team's dot to pick another colour for it.
+  Future<void> _recolor(String teamId, String? current) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Team colour', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 16),
+            TeamColorSwatches(selected: current, onSelect: (hex) => Navigator.of(context).pop(hex)),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || picked == current) return;
+    await _run(() async {
+      await _functions.httpsCallable('updateTeam').call({'tournamentId': widget.tournamentId, 'teamId': teamId, 'color': picked});
+    });
+  }
 
   Future<void> _rename(String teamId, String current) async {
     final name = await showDialog<String>(
@@ -124,13 +149,6 @@ class _TeamsSectionState extends State<TeamsSection> {
     });
   }
 
-  Color? _parseColor(Object? hex) {
-    if (hex is! String || !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(hex)) {
-      return null;
-    }
-    return Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -148,6 +166,14 @@ class _TeamsSectionState extends State<TeamsSection> {
               );
             }
             final docs = snapshot.data?.docs ?? [];
+            final used = [for (final d in docs) d.data()['color'] as String?];
+            if (used.join(',') != _used.join(',')) {
+              // The add row below sits outside this builder: tell it the colours in use changed.
+              _used = used;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) setState(() {});
+              });
+            }
             if (docs.isEmpty) return const Text('No teams yet.');
             return Column(
               children: [
@@ -155,14 +181,15 @@ class _TeamsSectionState extends State<TeamsSection> {
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      radius: 10,
-                      backgroundColor:
-                          _parseColor(doc.data()['color']) ??
-                          theme.disabledColor,
+                    leading: GestureDetector(
+                      onTap: widget.canEdit && !_busy ? () => _recolor(doc.id, doc.data()['color'] as String?) : null,
+                      child: CircleAvatar(
+                        radius: 14,
+                        backgroundColor: parseTeamColor(doc.data()['color']) ?? theme.disabledColor,
+                        child: widget.canEdit ? const Icon(Icons.edit, size: 13, color: Colors.black54) : null,
+                      ),
                     ),
                     title: Text('${doc.data()['name']}'),
-                    subtitle: Text('${doc.data()['color'] ?? 'no color'}'),
                     trailing: widget.canEdit
                         ? Row(
                             mainAxisSize: MainAxisSize.min,
@@ -195,37 +222,24 @@ class _TeamsSectionState extends State<TeamsSection> {
         ),
         if (widget.canEdit) ...[
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: TextField(
-                  controller: _name,
-                  decoration: const InputDecoration(
-                    labelText: 'Team name',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: TextField(
-                  controller: _color,
-                  decoration: const InputDecoration(
-                    labelText: '#RRGGBB',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: _busy ? null : _addTeam,
-                child: const Text('Add'),
-              ),
-            ],
+          TextField(
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Team name', isDense: true),
+          ),
+          const SizedBox(height: 12),
+          StatefulBuilder(
+            builder: (context, _) {
+              final color = _picked ?? nextUnusedTeamColor(_used);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TeamColorSwatches(selected: color, onSelect: (hex) => setState(() => _picked = hex)),
+                  const SizedBox(height: 14),
+                  FilledButton(onPressed: _busy ? null : () => _addTeam(color), child: const Text('Add team')),
+                ],
+              );
+            },
           ),
         ],
         if (_error != null) ...[

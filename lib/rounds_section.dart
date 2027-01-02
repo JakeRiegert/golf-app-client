@@ -14,6 +14,7 @@ import 'match_panel.dart';
 import 'recap_model.dart' show recapReady;
 import 'round_recap_page.dart';
 import 'dialog_utils.dart';
+import 'setup/tournament_groups.dart' show suggestRoundDate;
 import 'round_planning.dart';
 import 'skins_model.dart' show openChooseRounds;
 import 'skins_panel.dart';
@@ -148,8 +149,20 @@ class _RoundsSectionState extends State<RoundsSection> {
       .collection('rounds');
 
   Future<void> _add() async {
+    // A new round starts on the first tournament day that has no round yet.
+    var suggested = '';
+    try {
+      final tournament = FirebaseFirestore.instance.collection('tournaments').doc(widget.tournamentId);
+      final results = await Future.wait([tournament.get(), _rounds.get()]);
+      final t = (results[0] as DocumentSnapshot<Map<String, dynamic>>).data();
+      final existing = (results[1] as QuerySnapshot<Map<String, dynamic>>).docs.map((d) => '${d.data()['date']}');
+      suggested = suggestRoundDate(t?['startDate'] as String?, t?['endDate'] as String?, existing);
+    } catch (_) {
+      // No suggestion is fine: the date starts empty.
+    }
+    if (!mounted) return;
     final values = await Navigator.of(context).push<_RoundValues>(
-      MaterialPageRoute(builder: (_) => const _RoundDialog()),
+      MaterialPageRoute(builder: (_) => _RoundDialog(suggestedDate: suggested)),
     );
     if (values == null || !mounted) return;
     setState(() => _busy = true);
@@ -991,7 +1004,10 @@ class _RoundValues {
 }
 
 class _RoundDialog extends StatefulWidget {
-  const _RoundDialog({this.initial, this.hasScores = false});
+  const _RoundDialog({this.initial, this.hasScores = false, this.suggestedDate = ''});
+
+  // The date a new round starts with (the first tournament day with no round).
+  final String suggestedDate;
 
   // The round being edited, or null when adding one.
   final Map<String, dynamic>? initial;
@@ -1008,7 +1024,7 @@ class _RoundDialogState extends State<_RoundDialog> {
     text: (widget.initial?['name'] as String?) ?? '',
   );
   late final _date = TextEditingController(
-    text: (widget.initial?['date'] as String?) ?? '',
+    text: (widget.initial?['date'] as String?) ?? widget.suggestedDate,
   );
   late String _holes = HolesChoice.keyOf(
     (widget.initial?['holesPlanned'] as num?)?.toInt() ?? 18,

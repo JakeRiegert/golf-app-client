@@ -115,8 +115,7 @@ class ChoiceCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: TextStyle(color: rm.text, fontSize: 16, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 2),
-                    Text(text, style: TextStyle(color: rm.muted, fontSize: 13)),
+                    if (text.isNotEmpty) ...[const SizedBox(height: 2), Text(text, style: TextStyle(color: rm.muted, fontSize: 13))],
                   ],
                 ),
               ),

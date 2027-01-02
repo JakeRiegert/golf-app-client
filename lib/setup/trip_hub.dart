@@ -48,7 +48,11 @@ class TripHub extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
                   child: Row(
                     children: [
-                      IconButton(tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.arrow_back_ios_new, color: rm.text, size: 20)),
+                      IconButton(tooltip: 'Back', onPressed: () {
+                          // Leaving a box drops its focus, which saves what was typed in it.
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          Navigator.of(context).maybePop();
+                        }, icon: Icon(Icons.arrow_back_ios_new, color: rm.text, size: 20)),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,6 +71,7 @@ class TripHub extends StatelessWidget {
                 Container(
                   decoration: BoxDecoration(border: Border(bottom: BorderSide(color: rm.line))),
                   child: TabBar(
+                    onTap: (_) => FocusManager.instance.primaryFocus?.unfocus(),
                     dividerColor: Colors.transparent,
                     indicatorColor: rm.score,
                     indicatorWeight: 3,

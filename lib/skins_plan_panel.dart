@@ -79,14 +79,9 @@ class SkinsPlanCardState extends State<SkinsPlanCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Skins for the whole event', style: theme.textTheme.titleMedium),
+                Text('Skins', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 4),
                 Text(line),
-                if (_mode == null)
-                  Text(
-                    'Skins are played round by round. Set them up once for every round, or round by round.',
-                    style: theme.textTheme.bodySmall,
-                  ),
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,

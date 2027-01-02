@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:golf_app_client/setup/tournament_groups.dart';
 
 void main() {
+  suggestTests();
   group('bucketOf', () {
     test('a tournament that has not started is being set up', () {
       expect(bucketOf({'startedAt': null, 'endDate': '2027-01-05'}, '2027-01-10'), TournamentBucket.settingUp);
@@ -35,5 +36,23 @@ void main() {
     expect(daysLine('2027-03-13', '2027-03-15'), '3 days');
     expect(daysLine('2027-01-05', '2027-01-02'), isNull);
     expect(daysLine(null, '2027-01-02'), isNull);
+  });
+}
+
+void suggestTests() {
+  group('suggestRoundDate', () {
+    test('walks down the tournament days', () {
+      expect(suggestRoundDate('2027-06-16', '2027-06-20', []), '2027-06-16');
+      expect(suggestRoundDate('2027-06-16', '2027-06-20', ['2027-06-16']), '2027-06-17');
+      expect(suggestRoundDate('2027-06-16', '2027-06-20', ['2027-06-16', '2027-06-18']), '2027-06-17');
+    });
+    test('the last day once every day has a round, one day when there is no end', () {
+      expect(suggestRoundDate('2027-06-16', '2027-06-17', ['2027-06-16', '2027-06-17']), '2027-06-17');
+      expect(suggestRoundDate('2027-06-16', null, ['2027-06-16']), '2027-06-16');
+    });
+    test('no dates, no suggestion; month ends roll over', () {
+      expect(suggestRoundDate(null, null, []), '');
+      expect(suggestRoundDate('2027-01-30', '2027-02-02', ['2027-01-30', '2027-01-31']), '2027-02-01');
+    });
   });
 }

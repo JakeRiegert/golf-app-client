@@ -50,3 +50,18 @@ String? daysLine(String? start, String? end) {
   final n = DateTime.utc(e.year, e.month, e.day).difference(DateTime.utc(s.year, s.month, s.day)).inDays + 1;
   return n == 1 ? '1 day' : '$n days';
 }
+
+/// The date a new round should start with: the first day of the tournament that has no round yet (so adding Round 1, 2, 3
+/// walks down the days), or the last day once every day has one. '' when the tournament has no dates.
+String suggestRoundDate(String? start, String? end, Iterable<String> roundDates) {
+  final s = _parse(start);
+  if (s == null) return '';
+  final e0 = _parse(end);
+  final e = (e0 == null || e0.isBefore(s)) ? s : e0;
+  final taken = roundDates.toSet();
+  String fmt(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  for (var d = s; !d.isAfter(e); d = DateTime(d.year, d.month, d.day + 1)) {
+    if (!taken.contains(fmt(d))) return fmt(d);
+  }
+  return fmt(e);
+}
